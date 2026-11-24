@@ -1,0 +1,599 @@
+/* ===========================================================================
+   DIMS chrome — the navy bar, the rail under it, and the pieces of furniture
+   app.css has no opinion about.
+
+   Two things live here:
+
+   1. The chrome, in DIMS's navy. A navy bar runs across the top of every
+      screen and carries the brand -- the DIMS truck, which carries the official
+      Acme lockup as its container -- beside the search, the bell and who you
+      are. Below it, the rail: a white panel in a thin navy line, the page you
+      are on lit in the navy tint with a 3px bar, and every entry led by its
+      glyph in a hue of the rail's own (a cue for finding a screen, never a
+      state). It was green, then white, then outlined green; all three read as
+      Sample Ordering, whose geometry this shares ("the confusion will happen",
+      24-Sep-2026). The truck also drives while DIMS works: the splash, a list
+      loading, a button pressed, a write in flight.
+   2. DIMS-only furniture: the nav, the next-step block, the three clocks, the
+      place token, a paper that has not arrived, and printing.
+
+   What used to be here and is gone on purpose: the per-screen [data-area]
+   hues (colour means state, not which screen you are on). A dark theme was
+   here once and went, unpersisted and unasked for; it is back because it was
+   asked for (24-Sep-2026), chosen per person and remembered (`app/theme.ts`),
+   and its tokens sit beside the light ones below -- the contrast audit runs
+   in both (e2e/specs/a11y.spec.ts).
+   =========================================================================== */
+
+:root {
+  /* The bar is the brand: the palette's navy, a shade lighter than the primary verb, with
+     white ink (11:1). The splash and the sign-in stand on the same ground. */
+  --chrome: #16406F;
+  --chrome-deep: var(--navy-900);
+  --chrome-lift: rgba(255, 255, 255, 0.10);
+  --chrome-line: rgba(255, 255, 255, 0.16);
+  --chrome-ink: #FFFFFF;
+  --chrome-ink-soft: rgba(255, 255, 255, 0.86);
+  --chrome-ink-muted: rgba(255, 255, 255, 0.70);
+
+  /* The rail is paper in a thin navy line, under the bar. */
+  --rail-bg: #FFFFFF;
+  --rail-edge: var(--navy-200);
+  --rail-lift: var(--navy-50);
+  --rail-on: var(--navy-100);
+  --rail-line: var(--line);
+  --rail-ink: var(--ink);
+  --rail-ink-soft: var(--ink-2);
+  --rail-ink-muted: var(--muted);
+  /* Where you are: the navy, in a 3px bar at the entry's edge, and its words in the navy too. */
+  --rail-mark: var(--navy-700);
+  --rail-on-ink: var(--navy-800);
+  /* Your initials, under the rail. */
+  --avatar-bg: var(--navy-100); --avatar-ink: var(--navy-800);
+  /* The bar's search: a white pill on the navy. */
+  --chrome-field: #FFFFFF; --chrome-field-edge: var(--navy-200); --chrome-field-focus: var(--navy-400);
+  --chrome-field-ring: rgba(156, 187, 227, 0.45);
+  /* A paper still owed, a breath of yellow behind its row. */
+  --paper-missing: #FFFDF3;
+  /* The truck on paper: a navy cab, where on the navy it is white (`.dt-navy`). */
+  --truck-cab: var(--navy-800); --truck-glass: #BFD4F0; --truck-steel: var(--navy-900);
+  --truck-tyre: var(--navy-950); --truck-rim: var(--navy-100); --truck-speed: var(--navy-300); --truck-road: var(--navy-300);
+
+  /* The glyphs: a tint and an ink per hue, the phone menu's own pairs. Off the
+     five state tones on purpose -- a coloured icon in the rail says which
+     screen, and colour on the page says what state. Each ink clears 4.5:1 on
+     its tint. */
+  --hue-amber: #8A6207; --hue-amber-bg: #FFF4D6;
+  --hue-sky: #1B5E8C; --hue-sky-bg: #E3F2FC;
+  --hue-mint: #13745A; --hue-mint-bg: #E1F4EE;
+  --hue-coral: #A5321F; --hue-coral-bg: #FDEDE7;
+  --hue-lilac: #5B4B9A; --hue-lilac-bg: #EFEBF9;
+  --hue-rose: #9A2C5B; --hue-rose-bg: #FCEAF1;
+  --hue-aqua: #0A5F52; --hue-aqua-bg: #E3F4F1;
+  --hue-sand: #8A4A0C; --hue-sand-bg: #FBEFE2;
+
+  /* Aliases the older screens read. They resolve to the same palette as
+     app.css so a screen that has not been rebuilt yet still looks right. The
+     monospace one is gone: it put every `.mono` in Consolas over app.css's
+     IBM Plex Mono. */
+  --font-sans: var(--font-ui);
+  --ink-soft: var(--ink-2);
+  --ink-muted: var(--muted);
+  --text-heading: var(--ink);
+  --text-body: var(--ink);
+  --text-muted: var(--ink-2);
+  --text-subtle: var(--muted);
+  --white: #FFFFFF;
+  --surface-page: #FFFFFF;
+  --surface-app: var(--page);
+  --surface-card: var(--card);
+  --surface-subtle: var(--card-soft);
+  --surface-brand: var(--green-tint);
+  --surface-info: var(--blue-bg);
+  --surface-warn: var(--yellow-bg);
+  --border-subtle: var(--line);
+  --border-strong: #CFD3D7;
+  --neutral-100: var(--card-soft);
+  --neutral-150: #F4F4F4;
+  --neutral-200: var(--neutral-soft);
+  --neutral-300: var(--line);
+  --neutral-400: #C9C9C9;
+  --brand-green: var(--green);
+  --brand-green-deep: var(--cta);
+  --brand-green-mid: #7DB747;
+  --brand-green-tint: var(--green-tint);
+  --focus-ring: var(--green);
+  --status-success: var(--link);
+  --status-info: var(--blue);
+  --status-warning: var(--warn);
+  --danger: var(--red); --danger-surface: var(--red-bg); --danger-border: #F3CFC8;
+  --warn-surface: var(--warn-bg); --warn-border: #EBD9A6;
+  --page-wash: var(--page);
+  /* One accent for the whole app. Screens that still read --page-hue get the
+     CTA green rather than a colour that changes with the screen. */
+  --page-hue: var(--cta);
+  --page-hue-surface: var(--green-ok-bg);
+  --page-hue-border: var(--green-tint);
+  --page-hue-glow: #5FD696;
+}
+
+/* The chrome in the dark (see app.css for the page's half). The bar stays the brand's navy,
+   a step deeper; the rail becomes a card in a navy line; each glyph hue trades its deep ink on
+   a pale tint for a light ink on a deep one; the truck on the page takes the white cab it wears
+   on the navy. */
+@media screen {
+  :root[data-theme="dark"] {
+    --chrome: #12335C; --chrome-deep: #071427;
+    --rail-bg: var(--card); --rail-edge: #243A5C; --rail-lift: #16233A; --rail-on: #172F50;
+    --rail-mark: #6E98D1; --rail-on-ink: #D3E2F7;
+    --avatar-bg: #22406A; --avatar-ink: #D3E2F7;
+    --chrome-field: #0C1A2E; --chrome-field-edge: #2E4A73; --chrome-field-focus: #6E98D1;
+    --chrome-field-ring: rgba(110, 152, 209, 0.35);
+    --hue-amber: #F0C35A; --hue-amber-bg: #2E2510;
+    --hue-sky: #7CC0F0; --hue-sky-bg: #0F2940;
+    --hue-mint: #5FD3AE; --hue-mint-bg: #0E2E27;
+    --hue-coral: #F59A87; --hue-coral-bg: #35191A;
+    --hue-lilac: #B7A9F0; --hue-lilac-bg: #231E3F;
+    --hue-rose: #F08DB5; --hue-rose-bg: #36172A;
+    --hue-aqua: #5CCFC0; --hue-aqua-bg: #0D2E2C;
+    --hue-sand: #EFB27A; --hue-sand-bg: #33220F;
+    --paper-missing: #221D10;
+    --truck-cab: #FFFFFF; --truck-glass: #9DBDE8; --truck-steel: #2B3B55;
+    --truck-tyre: #04080F; --truck-rim: #DDE8F7; --truck-speed: rgba(255, 255, 255, 0.4); --truck-road: #3A5478;
+  }
+}
+
+/* --- the shell ------------------------------------------------------------ */
+/* The frame and the page are one register.
+   The content moved to rectangles, hairlines and a 14px body; the chrome kept
+   999px nav pills, 14.5px/700 labels and 18px of padding, so the two halves of
+   every screen looked like two different applications bolted together. The
+   colour stays -- the green L is how somebody knows which system they are in
+   -- and the geometry comes across. */
+/* The bar across the top, the rail and the page under it. The rail stands 12px off the
+   page's ground, so its line reads as an outline rather than as the edge of the window. */
+.shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "bar bar" "side main"; min-height: 100vh; background: var(--page); }
+.side { grid-area: side; background: var(--rail-bg); color: var(--rail-ink); border: 1.5px solid var(--rail-edge); border-radius: var(--r-lg); margin: 12px 0 12px 12px; position: sticky; top: 68px; height: calc(100vh - 80px); display: flex; flex-direction: column; gap: 2px; padding: 12px 10px 10px; overflow-y: auto; }
+
+.side .nav { display: flex; flex-direction: column; gap: 2px; }
+.side .nav a, .side .nav button { position: relative; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--r-sm); color: var(--rail-ink-soft); font-size: 13.5px; font-weight: 400; text-decoration: none; background: none; border: 0; width: 100%; text-align: left; }
+.side .nav a:hover, .side .nav button:hover { background: var(--rail-lift); color: var(--rail-ink); text-decoration: none; }
+/* Where you are: a lighter green, the words bold and white, and a 3px bar
+   tucked into the rail's gutter -- Sample Ordering's active item, on green. */
+/* Where you are: the green tint, the words bold in the deep green, and a 3px
+   bar at the entry's left edge -- Sample Ordering's active item. */
+.side .nav a.on { background: var(--rail-on); color: var(--rail-on-ink); font-weight: 700; }
+.side .nav a.on::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rail-mark); }
+.side .nav a.on:hover { background: var(--rail-on); color: var(--rail-on-ink); }
+/* The glyph: a small tinted tile in its own hue, read before the word is. */
+.side .nav .glyph { width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--card-soft); color: var(--rail-ink-soft); }
+.side .nav .glyph.amber { background: var(--hue-amber-bg); color: var(--hue-amber); } .side .nav .glyph.sky { background: var(--hue-sky-bg); color: var(--hue-sky); }
+.side .nav .glyph.mint { background: var(--hue-mint-bg); color: var(--hue-mint); } .side .nav .glyph.coral { background: var(--hue-coral-bg); color: var(--hue-coral); }
+.side .nav .glyph.lilac { background: var(--hue-lilac-bg); color: var(--hue-lilac); } .side .nav .glyph.rose { background: var(--hue-rose-bg); color: var(--hue-rose); }
+.side .nav .glyph.aqua { background: var(--hue-aqua-bg); color: var(--hue-aqua); } .side .nav .glyph.sand { background: var(--hue-sand-bg); color: var(--hue-sand); }
+.side .nav .n { margin-left: auto; min-width: 20px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--neutral-soft); color: var(--rail-ink-soft); font-size: 12px; font-weight: 700; line-height: 1.4; text-align: center; flex: none; }
+.side .nav a.on .n { background: var(--cta); color: #FFFFFF; }
+.side .navsec { display: flex; align-items: center; gap: 6px; width: 100%; padding: 14px 10px 4px; background: none; border: 0; color: var(--rail-ink-muted); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-align: left; }
+.side .navsec:hover { color: var(--rail-ink); }
+.side .navsec .cv { transition: transform .16s var(--ease); }
+.side .navsec.folded .cv { transform: rotate(-90deg); }
+.side .pause { margin: 8px 2px 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--yellow-bg); color: var(--ink); font-size: 12px; font-weight: 400; line-height: 1.4; }
+.side .who { margin-top: auto; display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 8px 4px; border-radius: 0; border: 0; border-top: 1px solid var(--rail-line); background: none; color: var(--rail-ink); font-size: 13px; font-weight: 700; text-align: left; }
+.side .who:hover { background: var(--rail-lift); }
+.side .who .nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side .who .rl { display: block; font-size: 12px; font-weight: 400; color: var(--rail-ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Its own name: `.av` is the page's avatar, and this one belongs to the rail. */
+.side .who .who-av { width: 30px; height: 30px; border-radius: var(--r-pill); background: var(--avatar-bg); color: var(--avatar-ink); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; letter-spacing: .02em; }
+
+.main { grid-area: main; min-width: 0; display: flex; flex-direction: column; }
+/* Panels hang out of this bar, so it must never clip. Said out loud because
+   a generic class name once gave it someone else's `overflow: hidden`. */
+/* Navy, across the whole top: the brand over the rail, then the page's name, the search,
+   the bell and who you are. */
+.bar { grid-area: bar; position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; height: 56px; padding: 0 20px 0 16px; background: var(--chrome); color: var(--chrome-ink); border-bottom: 1px solid var(--chrome-deep); overflow: visible; border-radius: 0; }
+/* The brand: the truck and the name, sitting over the rail and as wide as it. */
+.bar .brand { display: inline-flex; align-items: center; gap: 10px; width: 212px; flex: none; padding-right: 14px; border-right: 1px solid var(--chrome-line); color: var(--chrome-ink); text-decoration: none; }
+.bar .brand:hover { color: var(--chrome-ink); text-decoration: none; }
+.bar .brand .wordmark { display: inline-flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+.bar .brand .wordmark b { font-size: 17px; font-weight: 700; letter-spacing: .12em; color: var(--chrome-ink); }
+.bar .title { font-size: 14px; font-weight: 600; color: var(--chrome-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar .back { color: var(--chrome-ink-soft); font-size: 13px; }
+.bar .back:hover { color: var(--chrome-ink); }
+.bar .menu { width: 30px; height: 30px; border-radius: var(--r-sm); border: 0; background: none; color: var(--chrome-ink); display: none; align-items: center; justify-content: center; flex: none; }
+.bar .menu:hover { background: var(--chrome-lift); }
+.bar .spacer { flex: 1; }
+/* A 34px circle, a white hairline on the navy. */
+.bar .ico { width: 34px; height: 34px; border-radius: var(--r-pill); border: 1px solid rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.06); color: var(--chrome-ink-soft); display: inline-flex; align-items: center; justify-content: center; flex: none; position: relative; }
+.bar .ico:hover { background: var(--chrome-lift); color: var(--chrome-ink); }
+/* Who you are: initials, the name and the desk, in a pill on the navy (28-Sep). */
+.bar .me { display: inline-flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px 0 4px; border-radius: var(--r-pill); border: 1px solid rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.06); color: var(--chrome-ink); font-family: inherit; flex: none; max-width: 240px; min-width: 0; text-align: left; }
+.bar .me:hover { background: var(--chrome-lift); color: var(--chrome-ink); }
+.bar .me .me-av { width: 30px; height: 30px; border-radius: var(--r-pill); background: var(--navy-100); color: var(--navy-800); font-size: 11px; font-weight: 700; letter-spacing: .02em; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.bar .me .me-words { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.bar .me .me-words b { font-size: 13px; font-weight: 700; color: var(--chrome-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar .me .me-words span { font-size: 11.5px; color: var(--chrome-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar .ico .n { position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--bad-fill); color: #FFF; font-size: 10px; font-weight: 700; line-height: 16px; }
+.content { flex: 1; min-width: 0; }
+
+/* Search sits in the bar, so it is the one light thing on the green. */
+/* Search is how somebody who knows a challan number gets to it in one move,
+   so it is the widest thing in the bar and it looks like a field rather than
+   a tinted slot -- a 10%-white wash on dark green read as decoration. */
+.srch { position: relative; flex: 1 1 380px; max-width: 460px; min-width: 0; }
+/* Sample Ordering's bar search: a pill on the page's own ground. */
+.srch input { width: 100%; height: 34px; border-radius: var(--r-pill); border: 1px solid transparent; background: var(--chrome-field); color: var(--ink); padding: 0 14px 0 34px; font-size: 13px; outline: none; transition: background .15s var(--ease), border-color .15s var(--ease); }
+.srch input::placeholder { color: var(--muted); }
+.srch input:hover { border-color: var(--chrome-field-edge); }
+.srch input:focus { background: var(--chrome-field); color: var(--ink); border-color: var(--chrome-field-focus); box-shadow: 0 0 0 3px var(--chrome-field-ring); }
+.srch input:focus::placeholder { color: var(--muted); }
+.srch .mag { position: absolute; left: 12px; top: 9px; color: var(--muted); pointer-events: none; }
+.srch input:focus + .mag { color: var(--muted); }
+/* The panel that drops out of the bar. Scoped to .srch once, which meant the
+   notifications panel -- the same class, outside the search box -- got no
+   position, no ground and no height limit, so it rendered inline in the bar
+   and was clipped to nothing. */
+/* The panel sets its own ink as well as its own ground. It lives inside .bar,
+   which is white-on-green, so without this every notice title rendered white
+   on white and only the bodies could be read. A panel that changes the
+   background has to change the foreground in the same breath. */
+.res { position: absolute; top: 40px; left: 0; width: min(420px, 92vw); background: var(--card); color: var(--ink); border-radius: var(--r-lg); border: 1px solid var(--line); box-shadow: var(--shadow-pop); max-height: min(70vh, 560px); overflow: auto; z-index: 40; }
+.srch .res { right: 0; }
+/* The bell hangs its panel off the right, and the bar is the last thing on
+   the row, so the panel is pinned to that edge rather than to the button. */
+.bellbox { position: relative; }
+.res.notices { left: auto; right: 0; top: 42px; }
+
+/*
+ * The panel, in two parts.
+ *
+ * Twelve rows newest-first, work and news alike, three of them about the same
+ * booking: a wall. `domain/notices.ts` sorts them; this draws the two
+ * sections, and every rule here is scoped to the panel because `.lrow` is the
+ * app's own row and must not be reshaped from here.
+ */
+.res.notices .notice-head { padding: 12px 18px 4px; display: flex; justify-content: space-between; gap: 12px; }
+.res.notices .notice-sect { padding: 12px 18px 2px; }
+.res.notices .lrow.notice { grid-template-columns: minmax(0, 1fr); padding: 12px 18px; }
+.res.notices .lrow.notice.unread { background: var(--card-soft); }
+.res.notices .lrow.notice > span { min-width: 0; }
+.res.notices .lrow.notice .ttl, .res.notices .lrow.notice .id { white-space: normal; }
+
+/* --- the one next step ---------------------------------------------------- */
+/* A blocked action is never hidden and never a tooltip: the button greys out
+   and the server's own sentence sits beside it. */
+.next { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+/* The things left, beside the button they hold: Sample Ordering's item -- a
+   tint, a red edge in the gutter, the words in ink. It was a 14px bold yellow
+   box, the loudest thing on the step (note 1). */
+.next .why { font-size: 13px; font-weight: 400; color: var(--ink); background: var(--red-bg); border-left: 3px solid var(--bad); border-radius: var(--r-sm); padding: 7px 12px; flex: 1 1 240px; min-width: 0; line-height: 1.45; }
+.next .why.block { color: var(--ink); background: var(--red-bg); }
+.blocked { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 0; }
+/* Things to record about where the instrument already is, rather than steps.
+   Set below the next step and behind a rule, because they are never the answer
+   to "what now" -- and each carries the line saying why it is worth doing. */
+.why { margin: 10px 0 0; font-size: 13.5px; color: var(--ink-2); line-height: 1.45; }
+.meanwhile { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.meanwhile .sect { margin: 0 0 4px; }
+.blocked .r { font-size: 13.5px; color: var(--ink-2); flex: 1 1 240px; min-width: 0; line-height: 1.4; }
+
+/* --- three clocks, always together ---------------------------------------- */
+.clocks { display: flex; gap: 14px; flex-wrap: wrap; }
+.clock { min-width: 104px; flex: 0 1 160px; }
+.clock .k { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.clock .b { display: block; height: 4px; border-radius: 999px; background: var(--rail); overflow: hidden; margin: 4px 0 3px; }
+.clock .b i { display: block; height: 100%; border-radius: 999px; background: var(--cta); }
+.clock .b i.amber { background: #C8920A; }
+.clock .b i.warn { background: #D4713A; }
+.clock .b i.over { background: var(--red); }
+.clock .c { display: block; font-size: 11.5px; color: var(--ink-2); margin-top: 3px; }
+.clocks.sm .clock { flex: 0 1 96px; min-width: 84px; }
+.clocks.sm .c { font-size: 11px; }
+
+/* --- where a thing is ------------------------------------------------------ */
+.token { width: 26px; height: 26px; border-radius: var(--r-pill); display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--neutral-soft); color: var(--ink-2); }
+.token.green { background: var(--fill-green); color: var(--ok-ink); }
+.token.blue { background: var(--blue-bg); color: var(--blue); }
+.token.yellow { background: var(--yellow-bg); color: var(--yellow); }
+.token.red { background: var(--red-bg); color: var(--red); }
+.token.sm { width: 26px; height: 26px; }
+.token.lg { width: 44px; height: 44px; }
+
+/* --- a paper that has not arrived ------------------------------------------ */
+.paper { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; }
+.paper:last-child { border-bottom: 0; }
+.paper .nm { font-size: 15px; font-weight: 700; flex: 1 1 200px; min-width: 0; }
+.doc-name { font-size: 16px; font-weight: 700; }
+.paper.missing { background: var(--paper-missing); }
+.paper.missing .nm { color: var(--yellow); }
+
+/* Master data: the workbook picker, and the staged rows it reads out. */
+/* The two ways into an import, side by side: start from what is there, or
+   send a file. */
+.pick-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-bottom: 14px; }
+.preview { max-height: 380px; overflow: auto; border-top: 1px solid var(--line-soft); }
+
+/* A shipment row.
+   AFE's .drow gives its first column the flexible width; here the first column
+   is a challan number, which is a fixed thing, and the flexible one is the
+   instrument -- whose real names run to four words and were wrapping to three
+   lines against a 160px column. */
+.drow.ship { grid-template-columns: 232px minmax(0, 1fr) minmax(0, 250px) 118px; cursor: pointer; }
+.drow.ship.opened { background: var(--row-hover); }
+/* The row's two acts: its papers, and its docket as a download. */
+.drow.ship .dacts { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.drow.ship .iconbtn { width: 30px; height: 30px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--card); color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; }
+.drow.ship .iconbtn:hover:not(:disabled) { border-color: var(--green); color: var(--green-deep); }
+.drow.ship .tagcol { min-width: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+/* `.dpick`, not `.pick`: that name belongs to the selection row in app.css,
+   whose padding, border and hover ground were landing on this cell. */
+.drow.ship .dpick { min-width: 0; display: flex; gap: 12px; align-items: center; }
+.drow.ship .unit, .drow.ship .dpick .nums { min-width: 0; }
+@media (max-width: 1100px) {
+  .drow.ship { grid-template-columns: 200px minmax(0, 1fr) 118px; }
+  .drow.ship .tagcol { grid-column: 2 / 4; }
+}
+@media (max-width: 720px) {
+  .drow.ship { grid-template-columns: minmax(0, 1fr) 118px; }
+  .drow.ship .tagcol { grid-column: 1 / 3; }
+}
+
+/* --- somewhere to put a paper ------------------------------------------------
+   A row of outline pills gave the act the panel exists for the same weight as
+   "Clear" and "Show". These are places, and they take a drop. */
+.drops { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; padding: 14px 20px 20px; }
+/* On the wizard's Papers step the cards sit under a group's title, not in a card. */
+.papers-group .drops { padding: 10px 0 0; }
+.drop { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 14px 16px; border: 1.5px dashed var(--line); border-radius: 16px; background: var(--card-soft); font: inherit; color: var(--ink); transition: border-color .15s var(--ease), background .15s var(--ease); }
+.drop:hover:not(:disabled) { border-color: var(--cta); background: var(--green-ok-bg); }
+.drop.over { border-color: var(--cta); border-style: solid; background: var(--green-ok-bg); }
+.drop.busy { opacity: .7; }
+.drop input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.drop .ic { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--cta); margin-bottom: 4px; }
+.drop:hover:not(:disabled) .ic, .drop.over .ic { background: var(--cta); border-color: var(--cta); color: #FFF; }
+.drop .nm { font-size: 14.5px; font-weight: 700; line-height: 1.25; }
+.drop .hint { font-size: 12.5px; color: var(--muted); }
+/* A card that holds its paper: solid rather than dashed, because there is
+   nothing left to drop into it, and the file is the line that matters. */
+.drop.held { border-style: solid; border-color: var(--green-tint); background: var(--green-ok-bg); cursor: default; }
+.drop.held .ic { background: var(--cta); border-color: var(--cta); color: #FFF; }
+.drop.held .file { font-size: 13.5px; font-weight: 700; color: var(--link); text-align: left; word-break: break-all; }
+.drop.held .acts { display: flex; gap: 14px; margin-top: 6px; }
+.drop.held .acts .linkbtn { font-size: 12.5px; color: var(--ink-3); }
+.drop.held .acts .linkbtn:hover:not(:disabled) { color: var(--link); }
+.drop.held .acts .linkbtn:disabled { opacity: .5; }
+/* The one DIMS writes itself; it is not a slot and never looks like one. */
+.drop.drawn { border-color: var(--line); background: var(--card-soft); }
+.drop.drawn .ic { background: var(--neutral-soft); border-color: var(--line); color: var(--ink-2); }
+.drop.held .file.waiting { font-size: 13.5px; font-weight: 700; color: var(--muted); }
+
+/* --- the demo window, running ---------------------------------------------- */
+/* Loud on purpose. It is the one number on the requestor's page that is about
+   them rather than about the instrument, and a date they read once is a date
+   they forget. */
+.ticker { display: flex; align-items: center; gap: 18px; border-radius: 18px; padding: 16px 20px; border: 1px solid var(--line); background: var(--card); }
+.ticker .tk { display: flex; align-items: baseline; gap: 7px; flex: none; }
+.ticker .tk .d { font-family: var(--font-display); font-size: 44px; font-weight: 600; line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ticker .tk .dl { font-size: 14px; color: var(--ink-2); }
+.ticker .tk .hm { font-size: 17px; font-weight: 700; color: var(--ink-3); font-variant-numeric: tabular-nums; margin-left: 4px; }
+.ticker .tw { min-width: 0; }
+.ticker .tw .t1 { display: block; font-size: 14.5px; font-weight: 700; }
+.ticker .tw .t2 { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.ticker.green { background: var(--fill-green); border-color: var(--edge-green); }
+.ticker.green .tk .d { color: var(--ok-ink); }
+.ticker.yellow { background: var(--yellow-bg); border-color: var(--edge-yellow); }
+.ticker.yellow .tk .d { color: var(--yellow); }
+.ticker.red { background: var(--red-bg); border-color: var(--edge-red); }
+.ticker.red .tk .d { color: var(--red); }
+@media (max-width: 560px) {
+  .ticker { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+
+/* What a row reveals when it is opened in place. */
+.expanded { padding: 4px 20px 20px; border-bottom: 1px solid var(--line-soft); }
+
+/* A timestamp is one thing, and 14-Sep-2026 is full of break opportunities:
+   left to wrap it took four lines in a 60px column on every one of 5760 rows. */
+.mtx td.when { white-space: nowrap; }
+
+/* --- a paper, opened in place ----------------------------------------------
+   Bigger than a sheet, because a sheet asks a question and this one is for
+   reading. It borrows .backdrop so the ground behind it is the same. */
+.viewer { background: var(--raised); color: var(--ink); border-radius: 20px; width: min(1040px, 100%); height: min(88vh, 900px); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 30px 80px rgba(28,31,29,.28); animation: sheetIn .2s var(--ease); }
+.vhead { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.vhead .vname { flex: 1 1 200px; min-width: 0; }
+.vhead .vname .fn { display: block; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vzoom { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 999px; padding: 2px; flex: none; }
+.vzoom button { width: 30px; height: 28px; border: 0; background: none; border-radius: 999px; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; }
+.vzoom button:hover:not(:disabled) { background: var(--card-soft); }
+.vzoom button:disabled { color: var(--ink-3); }
+.vzoom .pct { width: auto; padding: 0 8px; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vbody { flex: 1; min-height: 0; overflow: auto; background: var(--card-soft); display: flex; }
+/* Centred with margin rather than justify-content: a flex item centred the
+   other way overflows past the left edge into space that cannot be scrolled
+   to, so half of a zoomed scan was unreachable. */
+.vbody.pannable { padding: 16px; }
+.vbody.pannable img { margin: auto; }
+/* flex: none, or the flex row shrinks a zoomed image back to the panel width
+   and the zoom control does nothing above 100%. */
+.vbody img { display: block; flex: none; height: auto; max-width: none; background: #FFF; box-shadow: 0 2px 14px rgba(28,31,29,.14); }
+.vbody iframe { flex: 1; border: 0; width: 100%; height: 100%; background: #FFF; }
+.vnone { margin: auto; text-align: center; color: var(--muted); padding: 40px 20px; }
+.vnone p { margin: 12px 0 18px; font-size: 15px; color: var(--ink-2); }
+@media (max-width: 640px) {
+  .viewer { height: 92vh; border-radius: 18px; }
+  .vhead { padding: 12px 14px; gap: 10px; }
+}
+
+/* A composed body, with its links live and its line breaks kept. */
+.richtext { white-space: pre-wrap; }
+.richtext a { color: var(--link); font-weight: 700; }
+
+/* --- signing in -------------------------------------------------------------
+   The one screen with no shell around it, so the green L is the whole left
+   half instead of an edge: before anybody has signed in, the colour is the
+   only thing saying which of the Acme apps this is -- the navy, and the
+   truck carrying the lockup. */
+.signin { display: grid; grid-template-columns: 46% minmax(0, 1fr); min-height: 100vh; }
+.signin .lede { background: radial-gradient(120% 90% at 20% 10%, var(--navy-700), var(--navy-900) 70%); color: var(--chrome-ink); padding: 56px 60px; display: flex; flex-direction: column; gap: 18px; }
+.signin .lede .eyebrow { color: var(--chrome-ink-muted); }
+.signin .lede .sect { margin-top: auto; color: var(--chrome-ink-muted); }
+.signin .lede h1 { margin: 6px 0 0; color: var(--chrome-ink); font-size: 40px; line-height: 1.1; letter-spacing: -.02em; max-width: 9em; }
+.signin .lede .two { margin: 18px 0 0; font-size: 15px; line-height: 1.6; color: var(--chrome-ink-soft); max-width: 26em; }
+.signin .door { display: flex; align-items: center; justify-content: center; padding: 60px 24px; }
+.signin .door .in { width: 100%; max-width: 352px; }
+.signin .door h2 { margin: 0 0 22px; font-size: 24px; letter-spacing: -.01em; }
+.signin .door .rule { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+
+/* --- responsive ------------------------------------------------------------ */
+@media (max-width: 899px) {
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "main"; }
+  .side { display: none; }
+  .bar .menu { display: inline-flex; }
+  .bar { padding: 0 12px; gap: 10px; }
+  .bar .brand { width: auto; padding-right: 10px; }
+  .bar .title { display: none; }
+  .bar .me { padding: 0 4px; }
+  .bar .me .me-words { display: none; }
+  .srch { flex: 1 1 auto; }
+  .res { width: min(420px, 92vw); right: auto; }
+}
+/* A phone: the truck alone is the brand, the way back is its arrow, and the search keeps the
+   room that is left. */
+@media (max-width: 480px) {
+  .bar { padding: 0 10px; gap: 6px; }
+  .bar .brand { padding-right: 0; border-right: 0; }
+  .bar .brand .wordmark, .bar .back .back-to, .bar .theme-switch { display: none; }
+  .bar .brand .dt { width: 78px; height: 24px; }
+  .bar .back { flex: none; }
+  /* A row's place glyph, on a phone: the state leads the line under the title in words, and
+     the glyph, with no column of its own to stand in, fell to the foot of the card. */
+  .lrow > .token, .lrow .reach > .token { display: none; }
+}
+@media (max-width: 760px) {
+  .signin { grid-template-columns: minmax(0, 1fr); }
+  .signin .lede { padding: 32px 24px; }
+  .signin .lede h1 { font-size: 30px; }
+}
+
+/* Every serial, challan number, clock and rupee figure is monospaced so
+   columns of them line up and can be read down. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 8px; }
+
+/*
+ * Printing one request.
+ *
+ * The review of a submitted request is a document the business prints: it is
+ * what stands in for the SCM-QR-011 authorisation form in their internal
+ * process, and Kirstin prints the challan and forwards it to the warehouse.
+ * So printing is not a browser afterthought here — everything except the thing
+ * being printed is removed, and the thing being printed is given the page.
+ *
+ * Driven by data-print-me on the wrapper the screen wants on paper. Anything
+ * marked data-print-hide goes even inside it, which is how a Print button
+ * keeps itself off its own output.
+ */
+@media print {
+  body.br-printing [data-print-shell] { display: none !important; }
+  body.br-printing [data-print-hide] { display: none !important; }
+
+  body.br-printing [data-print-me] {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    min-width: 0;
+    border: none;
+    box-shadow: none;
+    background: #FFFFFF;
+  }
+
+  /* Two columns on paper rather than four; a printed page is narrower than
+     the screen it was laid out for. */
+  body.br-printing [data-print-root] > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  body.br-printing a { text-decoration: none; color: inherit; }
+  body.br-printing { background: #FFFFFF; }
+}
+
+/* --- the DIMS truck -------------------------------------------------------- */
+/* The Acme pill stays the official green on every ground; the cab, the glass and the
+   wheels take the ground they stand on -- a white cab on the navy, a navy cab on paper. */
+.dt { display: block; flex: none; overflow: visible; }
+.dt .dt-pill { fill: #0E9F8E; }
+.dt .dt-word { fill: #FFFFFF; }
+.dt .dt-lamp { fill: #FFC857; }
+.dt .dt-spoke { fill: none; stroke-width: 3; stroke-linecap: round; }
+.dt .dt-speed line { stroke-width: 7; stroke-linecap: round; }
+.dt-navy .dt-cab { fill: #FFFFFF; }
+.dt-navy .dt-glass { fill: #9DBDE8; }
+.dt-navy .dt-chassis, .dt-navy .dt-bumper, .dt-navy .dt-tyre { fill: #061329; }
+.dt-navy .dt-rim { fill: #DDE8F7; }
+.dt-navy .dt-spoke { stroke: #061329; }
+.dt-navy .dt-speed line { stroke: rgba(255, 255, 255, 0.45); }
+.dt-light .dt-cab { fill: var(--truck-cab); }
+.dt-light .dt-glass { fill: var(--truck-glass); }
+.dt-light .dt-chassis, .dt-light .dt-bumper { fill: var(--truck-steel); }
+.dt-light .dt-tyre { fill: var(--truck-tyre); }
+.dt-light .dt-rim { fill: var(--truck-rim); }
+.dt-light .dt-spoke { stroke: var(--truck-tyre); }
+.dt-light .dt-speed line { stroke: var(--truck-speed); }
+/* Moving: the wheels turn, the body rides the road, the speed lines stream past. */
+.dt-moving .dt-wheel { transform-box: fill-box; transform-origin: center; animation: dt-roll .55s linear infinite; }
+.dt-moving .dt-body { animation: dt-ride .42s ease-in-out infinite alternate; }
+.dt-moving .dt-speed line { animation: dt-rush .9s linear infinite; }
+.dt-moving .dt-speed line:nth-child(2) { animation-delay: -.3s; }
+.dt-moving .dt-speed line:nth-child(3) { animation-delay: -.6s; }
+@keyframes dt-roll { to { transform: rotate(360deg); } }
+@keyframes dt-ride { from { transform: translateY(0); } to { transform: translateY(-2.5px); } }
+@keyframes dt-rush { 0% { transform: translateX(16px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateX(-30px); opacity: 0; } }
+
+/* The truck on a road that moves under it, with what is happening beside it. */
+.truck-loader { display: inline-flex; flex-direction: column; align-items: center; gap: 10px; }
+.truck-loader.tl-sm { flex-direction: row; gap: 10px; }
+.tl-drive { display: inline-flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.tl-road { display: block; height: 3px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--truck-road) 0 12px, transparent 12px 22px); animation: tl-road .45s linear infinite; }
+.tl-on-navy .tl-road { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.45) 0 12px, transparent 12px 22px); }
+.tl-label { font-size: 13px; color: var(--ink-3); }
+.tl-on-navy .tl-label { color: var(--chrome-ink-muted); }
+@keyframes tl-road { to { background-position: -22px 0; } }
+
+/* A pressed button: the silhouette in the button's own ink, where a spinner used to go. */
+.tg { display: inline-block; flex: none; fill: currentColor; animation: tg-ride .38s ease-in-out infinite alternate; }
+.tg-wheel { transform-box: fill-box; transform-origin: center; animation: dt-roll .5s linear infinite; }
+.tg-wheel circle { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-dasharray: 3.1 1.8; }
+@keyframes tg-ride { from { transform: translateY(0); } to { transform: translateY(-1px); } }
+
+/* DIMS at work: the truck in a pill under the bar while a write is in flight. */
+.truck-busy { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); z-index: 60; display: inline-flex; align-items: center; gap: 10px; padding: 7px 14px 7px 10px; border-radius: var(--r-pill); background: var(--raised); color: var(--ink-2); border: 1px solid var(--green-tint); box-shadow: var(--shadow-pop); font-size: 13px; font-weight: 500; pointer-events: none; }
+
+/* The first screen, in the brand's navy: the truck driving, the name, and what DIMS is doing.
+   It lies over the app rather than instead of it, so the first screen loads underneath while
+   the brand is on show (App.tsx `useSplash`), and on its way out the truck drives off into it. */
+.splash { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 40px; background: radial-gradient(120% 90% at 50% 30%, var(--navy-700), var(--navy-950) 72%); color: var(--chrome-ink); }
+.splash-in { display: grid; justify-items: center; gap: 12px; text-align: center; max-width: 460px; }
+.splash-name { margin-top: 10px; font-size: 22px; font-weight: 700; letter-spacing: .14em; }
+.splash-full { margin-top: -6px; font-size: 11.5px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--chrome-ink-muted); }
+.splash-said { font-size: 14px; color: var(--chrome-ink-muted); }
+.splash.leaving { pointer-events: none; animation: splash-out .52s cubic-bezier(.6,0,.8,.4) forwards; }
+.splash.leaving .tl-drive .dt { animation: splash-drive .52s cubic-bezier(.55,0,.85,.35) forwards; }
+/* A later load in the same tab: the brand has been seen, so it simply gives way. */
+.splash.leaving.quick { animation-duration: .18s; }
+.splash.leaving.quick .tl-drive .dt { animation: none; }
+@keyframes splash-out { to { opacity: 0; } }
+@keyframes splash-drive { to { transform: translateX(62vw); } }
+
+/* The road a stage's confirmation drives along (ui/motion.tsx): over everything, catching
+   nothing. The truck on it is the page's own -- a navy cab on paper, a white one in the dark --
+   with a soft shadow drawn as a gradient, since a filter would repaint with every wheel turn. */
+.flylayer { position: fixed; inset: 0; z-index: 85; pointer-events: none; overflow: hidden; }
+.fly { position: fixed; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; will-change: transform, opacity; }
+.fly-shadow { display: block; width: 70%; height: 7px; margin-top: -3px; border-radius: 50%; background: radial-gradient(closest-side, rgba(3, 10, 22, 0.28), transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dt-moving .dt-wheel, .dt-moving .dt-body, .dt-moving .dt-speed line, .tl-road, .tg, .tg-wheel { animation: none; }
+  .splash.leaving .tl-drive .dt { animation: none; }
+}

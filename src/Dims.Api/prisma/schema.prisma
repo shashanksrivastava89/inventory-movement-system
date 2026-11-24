@@ -1,0 +1,1920 @@
+// DIMS data model — Architecture Blueprint DIMS-ARC-001 v0.2, section 4.
+//
+// Standard audit columns (createdAt, updatedAt) are present everywhere; the
+// separate AuditEvent table carries the field-level trail that AP-5 requires.
+// All money is Decimal(18,2) — never float (C-5).
+//
+// Two structures in here are load-bearing and are explained where they appear:
+// the partial unique index on Reservation (section 7) and the NumberingSeries
+// counter row (section 6). Neither may be replaced with application-level
+// checking or with a database SEQUENCE.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+  // The query engine is platform-specific. "native" covers the developer
+  // machine; the Debian target is what App Service Linux runs, so the
+  // artefact built here also works there without a server-side build.
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  // Every search box in DIMS is an ILIKE '%...%', which no ordinary index can
+  // answer: a B-tree is sorted by prefix and "%gelimager%" has none. pg_trgm
+  // indexes the three-letter pieces of a string instead, which is the one
+  // structure that answers a match in the middle.
+  //
+  // On Azure Flexible Server the extension has to be allow-listed before it
+  // can be created:
+  //   az postgres flexible-server parameter set -g <rg> -s <server>
+  //     -n azure.extensions -v PG_TRGM
+  extensions = [pg_trgm]
+}
+
+// ---------------------------------------------------------------------------
+// Enumerations. Blueprint section 17: UI labels and domain enum values must not
+// diverge, so the display labels live in one map in the domain layer keyed off
+// these values.
+// ---------------------------------------------------------------------------
+
+enum RoleKey {
+  REQUESTOR
+  /// The FAS cross-check the approval matrix names. Every one of them is also a requestor.
+  REVIEWER
+  SALES_ADMIN
+  APPROVER
+  FINANCE_ASSETS
+  FINANCE_INDIA
+  SYS_ADMIN
+}
+
+enum Division {
+  LSG
+  CDG
+}
+
+/// What the demo inventory list says a unit is.
+///
+/// Three values, because the register has three. This was a boolean called
+/// `isAccessory`, which could hold two of them -- so the one Software row in
+/// the register came back out of DIMS calling itself an accessory, and every
+/// row loaded before the register grew the column came back calling itself an
+/// instrument. `domain/demo-inventory-sheet.ts` maps these to the words the
+/// file uses and is the only place that does.
+enum AssetCategory {
+  INSTRUMENT
+  ACCESSORY
+  SOFTWARE
+}
+
+/// Derived from the destination, never captured from a client (C-11).
+enum Direction {
+  FORWARD
+  RETURN
+}
+
+enum CaseStatus {
+  OPEN
+  AT_RISK
+  CLOSED
+  CONVERTED_TO_SALE
+}
+
+enum LegStatus {
+  DRAFT
+  IN_REVIEW
+  RETURNED
+  SUBMITTED
+  AWAITING_STOCK
+  VALIDATED
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CHALLAN_GENERATED
+  SIGNED
+  PICKUP_BOOKED
+  DISPATCHED
+  DELIVERED
+  INSTALLED
+  IN_USE
+  DUE_SOON
+  OVERDUE
+  /// Demo finished and the instrument is free to move. Where it goes next is
+  /// Sales Admin's decision, not the requestor's, so this status exists to
+  /// hold the instrument between those two facts.
+  RELEASED
+  RETURN_LEG_RAISED
+  RETURN_REQUESTED
+  RETURN_IN_TRANSIT
+  GRN_RECORDED
+  ONWARD_LEG_RAISED
+  CANCELLED
+}
+
+enum RequestStatus {
+  DRAFT
+  /// With the FAS reviewer the approval matrix names, before the desk.
+  IN_REVIEW
+  /// Sent back by a reviewer, the desk or the manager: editable, and sent again as a new round.
+  RETURNED
+  SUBMITTED
+  AWAITING_STOCK
+  VALIDATED
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  FULFILLED
+}
+
+enum AssetCustodyStatus {
+  AVAILABLE
+  RESERVED
+  COMMITTED
+  IN_TRANSIT_OUT
+  AT_DESTINATION
+  IN_TRANSIT_IN
+  BLOCKED
+  WITH_SERVICE
+  INACTIVE
+}
+
+enum ReservationStatus {
+  /// A soft reserve, made the moment a booking is submitted. Non-exclusive by
+  /// design: the ACTIVE-only unique index ignores it, so four people can ask
+  /// for the same unit and the slot shows every name. Sales Admin's review is
+  /// the tie-breaker — passing a review promotes exactly one to ACTIVE.
+  REQUESTED
+  ACTIVE
+  CONSUMED
+  RELEASED
+  EXPIRED
+}
+
+enum ApprovalTaskStatus {
+  /// The step that is current: somebody is being asked.
+  PENDING
+  /// Later in its round, not yet anybody's.
+  WAITING
+  /// A review or a desk check done. "Approved" is the manager's word.
+  PASSED
+  APPROVED
+  REJECTED
+  /// Not needed, with the reason on the step.
+  SKIPPED
+  /// The step whose holder sent the request back; its round ends here.
+  SENT_BACK
+  CANCELLED
+  EXPIRED
+}
+
+/// Where a step sits in an approval-matrix chain.
+enum ApprovalLevel {
+  REVIEW
+  DESK
+  APPROVE
+}
+
+/// How a request was routed when it was sent. Read at every submit, never after.
+enum RoutingMode {
+  /// The category and division table.
+  CATEGORY
+  /// The business's approval matrix: review, desk, manager.
+  MATRIX
+}
+
+/// Why somebody may act on a step.
+enum CandidateKind {
+  PRIMARY
+  DELEGATE
+}
+
+/// Who said a person is in a group: somebody in User Management, or the directory.
+enum GroupMemberSource {
+  DIMS
+  DIRECTORY
+}
+
+enum ExtensionStatus {
+  PENDING
+  GRANTED
+  REFUSED
+  WITHDRAWN
+}
+
+enum ApprovalChannel {
+  APP
+  EMAIL
+}
+
+enum NumberAllocationStatus {
+  USED
+  CANCELLED
+  /// Issued by DIMS inside the range the paper process had already used, and
+  /// voided when the series was started where the paper stopped.
+  VOIDED
+}
+
+enum ValuationSource {
+  VALUE_FOR_MOVEMENT
+  NBV
+  SUPPLIED_NIL_VALUE
+  OVERRIDE
+}
+
+enum LegAgeingBasis {
+  DISPATCH
+  INSTALLATION
+}
+
+enum LocationType {
+  WAREHOUSE
+  REGIONAL_OFFICE
+  CUSTOMER
+  VENUE
+  SERVICE
+}
+
+enum ReasonDomain {
+  CANCELLATION
+  BLOCK
+  REJECTION
+  OVERRIDE
+  VERIFICATION
+}
+
+enum ImportSourceChannel {
+  UPLOAD
+  SHAREPOINT
+  EMAIL
+}
+
+enum ImportStatus {
+  RECEIVED
+  VALIDATING
+  /// Read, diffed against what is stored, and waiting for a person to decide.
+  /// Nothing in the master data has moved.
+  STAGED
+  APPLIED
+  PARTIALLY_APPLIED
+  REJECTED
+}
+
+enum OutboxStatus {
+  PENDING
+  /// Claimed by one drainer and being handled. A second instance walks past.
+  PROCESSING
+  SENT
+  FAILED
+}
+
+enum NotificationLevel {
+  LEG
+  CASE
+}
+
+// ---------------------------------------------------------------------------
+// Identity. Roles derive from Entra groups; there is no Warehouse role and no
+// password anywhere in this schema (AP-9).
+// ---------------------------------------------------------------------------
+
+model AppUser {
+  id                String    @id @default(uuid())
+  entraObjectId     String?   @unique
+  email             String    @unique
+  displayName       String
+  division          Division?
+  defaultLocationId String?
+  isActive          Boolean   @default(true)
+  /// A shared mailbox or a distribution list rather than a person. It never
+  /// signs in: its members do, as themselves, and act for it. Mail to it goes
+  /// to its own address, which Exchange hands round.
+  isGroup           Boolean   @default(false)
+  /// When the directory last said who is in it. Null until Graph has.
+  groupSyncedAt     DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  defaultLocation   Location?           @relation(fields: [defaultLocationId], references: [id])
+  roles             AppRoleAssignment[]
+  /// For a group: who is in it.
+  members           GroupMember[]       @relation("GroupMembers")
+  /// For a person: the groups they act for.
+  memberships       GroupMember[]       @relation("MemberOf")
+  requestsRaised    DemoRequest[]       @relation("RequestRaisedBy")
+  requestsOwned     DemoRequest[]       @relation("RequestRequestor")
+  cases             DemoCase[]
+  /// Steps whose emailed link was sent to this person.
+  approvalLinks     ApprovalTask[]      @relation("TaskTokenUser")
+  candidacies       ApprovalTaskCandidate[]
+  approvalDecisions ApprovalDecision[]
+  routesAsRequester ApprovalRoute[]     @relation("RouteRequester")
+  routesAsReviewer  ApprovalRoute[]     @relation("RouteReviewer")
+  routesAsDesk      ApprovalRoute[]     @relation("RouteDesk")
+  routesAsManager   ApprovalRoute[]     @relation("RouteManager")
+  routesAsExtension ApprovalRoute[]     @relation("RouteExtension")
+  roundsSent        RequestRound[]      @relation("RoundSentBy")
+  roundsSentBack    RequestRound[]      @relation("RoundSentBackBy")
+  corrections       RequestCorrection[]
+  extensionsRaised  DemoExtension[]     @relation("ExtensionRaisedBy")
+  extensionsDecided DemoExtension[]     @relation("ExtensionDecidedBy")
+  extensionCandidacies DemoExtensionCandidate[]
+  reservations      Reservation[]
+  notifications     InAppNotification[]
+
+  @@index([isActive])
+  /// Trigram indexes, because every search box in DIMS is an ILIKE '%...%'
+  /// and no B-tree can answer a match that does not start at the beginning.
+  @@index([displayName(ops: raw("gin_trgm_ops"))], map: "AppUser_displayName_trgm", type: Gin)
+  @@index([email(ops: raw("gin_trgm_ops"))], map: "AppUser_email_trgm", type: Gin)
+}
+
+/// One person in one group mailbox.
+///
+/// Kept here before Graph can say, because the address alone does not tell
+/// the directory who reads a shared mailbox: that is Exchange's permission,
+/// not a group's membership. Where the address is a real group, the directory
+/// adds its members as DIRECTORY rows; the ones added here stay DIMS.
+model GroupMember {
+  id        String            @id @default(uuid())
+  groupId   String
+  memberId  String
+  source    GroupMemberSource @default(DIMS)
+  addedById String?
+  createdAt DateTime          @default(now())
+
+  group  AppUser @relation("GroupMembers", fields: [groupId], references: [id], onDelete: Cascade)
+  member AppUser @relation("MemberOf", fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, memberId])
+  @@index([memberId])
+}
+
+model AppRoleAssignment {
+  id        String   @id @default(uuid())
+  userId    String
+  roleKey   RoleKey
+  createdAt DateTime @default(now())
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleKey])
+}
+
+/// How the carrier is asked to move it. A closed list because it prints on
+/// the pickup form and Blue Dart reads it, not a person.
+enum DispatchMode {
+  AIR
+  ROAD
+}
+
+// ---------------------------------------------------------------------------
+// Locations. Exactly one row carries isOriginWarehouse, and that flag is what
+// the direction rule tests against (R-LEG-2).
+// ---------------------------------------------------------------------------
+
+model Location {
+  id                String       @id @default(uuid())
+  code              String       @unique
+  name              String
+  type              LocationType
+  addressLines      String
+  city              String
+  state             String
+  stateCode         String
+  pincode           String?
+  gstin             String?
+  contactName       String?
+  contactPhone      String?
+  /// The warehouse's own mailbox (for Chennai, likely an external address the
+  /// business whitelists). Dockets for pickups at this location go here.
+  contactEmail      String?
+  /// Who at this location is expecting what comes back.
+  ///
+  /// `contactEmail` is the person who hands a box to the courier, and whose
+  /// name prints as the pickup contact. This is the person waiting for one.
+  /// They are not the same person at Chennai, and a return docket addressed to
+  /// the first of them told nobody that a box was on its way in.
+  returnsContactEmail String?
+  /// The letterhead a delivery challan prints at its head: the office's own
+  /// letterhead, as data (`domain/letterhead.ts`). Null where it has none.
+  legalName         String?
+  legalNote         String?
+  phone             String?
+  /// The mailbox the letterhead prints: sales.india@. Not `contactEmail`,
+  /// which is the person a docket goes to.
+  salesEmail        String?
+  supportPhones     String?
+  website           String?
+  cin               String?
+  drugLicence       String?
+  certification     String?
+  /// The name printed under "Issuer of Delivery Challan": the entity that issues
+  /// the challan, which need not be the office (the consigner) nor the letterhead.
+  /// It started as the letterhead's company (25-Sep-2026) and is edited beside it.
+  challanIssuerName String?
+  isOriginWarehouse Boolean      @default(false)
+  carrierClientCode String?
+  isActive          Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  users        AppUser[]
+  casesOrigin  DemoCase[]
+  legsShipFrom MovementLeg[] @relation("LegShipFrom")
+  assetStatus  AssetStatus[]
+  requests     DemoRequest[]
+  shipTos      ShipToAddress[]
+
+  @@index([isOriginWarehouse])
+}
+
+// ---------------------------------------------------------------------------
+// Master data.
+// ---------------------------------------------------------------------------
+
+model Product {
+  id                    String    @id @default(uuid())
+  catalogueNumber       String    @unique
+  materialNumber        String?
+  description           String
+  /// Mandatory before anything can reach a challan (FR-7.8).
+  hsnCode               String?
+  gstRate               Decimal?  @db.Decimal(5, 2)
+  /// Compensation cess, where the HSN attracts any.
+  ///
+  /// Null means none. That is the answer for every instrument DIMS moves —
+  /// cess is on tobacco, coal, aerated drinks and motor vehicles, not on a
+  /// thermal cycler — so the master leaves it unset rather than making
+  /// somebody type a zero onto four hundred rows. It exists because the
+  /// challan has always had the column, and a challan that proves the cess is
+  /// nil is evidence where a challan that assumes it is a guess.
+  cessRate              Decimal?  @db.Decimal(5, 2)
+  hsnSource             String?
+  gstRateAsOf           DateTime?
+  isSerialisedByDefault Boolean   @default(true)
+  /// Whether an engineer has to install it before the demo can start.
+  ///
+  /// Null means nobody has said, and the safe reading of silence is that it
+  /// needs installing — a clock that starts too late is a promise DIMS keeps,
+  /// and one that starts too early is a promise it breaks. Populated by the
+  /// asset-register import when the column arrives; this is the seam.
+  ///
+  /// It decides which event starts the demo allowance. A plug-and-play unit is
+  /// working the moment it is unboxed, so delivery starts its clock; anything
+  /// else is not a demo until an engineer says it is.
+  requiresInstallation  Boolean?
+  isActive              Boolean   @default(true)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  assets       DemoAsset[]
+  requestLines DemoRequestLine[]
+  legLines     MovementLegLine[]
+
+  @@index([description])
+  /// Trigram indexes, because every search box in DIMS is an ILIKE '%...%'
+  /// and no B-tree can answer a match that does not start at the beginning.
+  @@index([description(ops: raw("gin_trgm_ops"))], map: "Product_description_trgm", type: Gin)
+  @@index([catalogueNumber(ops: raw("gin_trgm_ops"))], map: "Product_catalogueNumber_trgm", type: Gin)
+}
+
+model Customer {
+  id                      String   @id @default(uuid())
+  sapCustomerCode         String?  @unique
+  name                    String
+  gstin                   String?
+  /// REGISTERED, UNREGISTERED (SAP holds URP) or UNKNOWN. Kept because an
+  /// unregistered customer cannot claim input credit, and because it explains
+  /// why a customer legitimately has no GSTIN rather than one being missing.
+  gstRegistrationStatus   String   @default("UNKNOWN")
+  /// GST numeric state code, never the SAP two-letter form. Derived from the
+  /// GSTIN when there is one, otherwise from the address region.
+  stateCode               String?
+  addressLines            String?
+  city                    String?
+  /// The bit before the city, where the extract put both in one column:
+  /// "Parel, Mumbai" is Parel in Mumbai, and the ranking has to compare
+  /// against Mumbai or a Mumbai customer can never match Mumbai stock.
+  locality                String?
+  pincode                 String?
+  contactName             String?
+  contactPhone            String?
+  email                   String?
+  isSapSourced            Boolean  @default(true)
+  hasGstinExemptionLetter Boolean  @default(false)
+  isActive                Boolean  @default(true)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  addresses ShipToAddress[]
+  requests  DemoRequest[]
+  cases     DemoCase[]
+
+  @@index([name])
+  @@index([city])
+  /// Trigram indexes, because every search box in DIMS is an ILIKE '%...%'
+  /// and no B-tree can answer a match that does not start at the beginning.
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "Customer_name_trgm", type: Gin)
+  @@index([city(ops: raw("gin_trgm_ops"))], map: "Customer_city_trgm", type: Gin)
+  @@index([sapCustomerCode(ops: raw("gin_trgm_ops"))], map: "Customer_sapCustomerCode_trgm", type: Gin)
+  @@index([gstin(ops: raw("gin_trgm_ops"))], map: "Customer_gstin_trgm", type: Gin)
+}
+
+/// Where a leg actually ships to. Held separately from Customer because the
+/// same customer can receive at several sites, and because a leg's consignee
+/// must stay exactly as it was on the day the challan was issued.
+model ShipToAddress {
+  id           String   @id @default(uuid())
+  customerId   String?
+  /// Set when this address *is* a Acme location — only ever written by the
+  /// server, when a return is raised to the origin warehouse. Direction derives
+  /// from this, never from the name (C-11).
+  locationId   String?
+  partyType    String
+  name         String
+  addressLines String
+  city         String
+  state        String
+  stateCode    String
+  pincode      String?
+  gstin        String?
+  contactName  String?
+  contactPhone String?
+  /// Where the docket lands when a pickup happens at this site. Optional —
+  /// the case requestor's own email is the recipient of record; this is cc.
+  contactEmail String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  customer Customer?     @relation(fields: [customerId], references: [id])
+  location Location?     @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  legs     MovementLeg[] @relation("LegShipTo")
+  requests DemoRequest[]
+
+  @@index([customerId])
+  @@index([locationId])
+}
+
+// ---------------------------------------------------------------------------
+// Inventory. DemoAsset is master data and is written by imports; AssetStatus is
+// custody and is written only by transactions. They never collide (AP-1).
+// ---------------------------------------------------------------------------
+
+model DemoAsset {
+  id                 String    @id @default(uuid())
+  /// DIMS's own number for the unit, from a sequence. It names a unit with no
+  /// serial, and the downloaded register carries it so a serial-less row finds
+  /// its unit on the way back. Shown as DIMS-00042 (`domain/unit-label.ts`).
+  unitNumber         Int       @unique @default(autoincrement())
+  companyCode        String
+  /// Finance's, for a unit on Finance's register. A unit added in DIMS has none.
+  assetNumber        String?
+  assetSubNumber     String    @default("0000")
+  assetClass         String?
+  description1       String
+  description2       String?
+  /// Normalised form the business uses; raw form is what Finance sent (FR-2.10).
+  serialNumber       String?
+  serialNumberRaw    String?
+  inventoryNumber    String?
+  /// Required: a unit is always a unit of a catalogue number. With the serial it
+  /// is the key -- one active unit per catalogue number and serial, by the
+  /// partial unique index UX_DemoAsset_ProductSerial in migration SQL (Prisma
+  /// cannot express it), translated into DUPLICATE_SERIAL where it is hit.
+  productId          String
+  costCentre         String?
+  profitCentre       String?
+  plant              String?
+  division           Division?
+  isSerialised       Boolean   @default(true)
+  category           AssetCategory @default(INSTRUMENT)
+  netBookValue       Decimal   @default(0) @db.Decimal(18, 2)
+  /// What the demo inventory list says this unit moves at, its "Value for
+  /// Movement" (FR-2.8). The column keeps the name it had as a nil-value substitute.
+  valueForMovement   Decimal?  @map("nilValueSubstitute") @db.Decimal(18, 2)
+  nbvAsOf            DateTime?
+  acquisitionValue   Decimal   @default(0) @db.Decimal(18, 2)
+  currency           String    @default("INR")
+  deactivationDate   DateTime?
+  isActive           Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  product      Product              @relation(fields: [productId], references: [id])
+  status       AssetStatus?
+  history      AssetStatusHistory[]
+  reservations Reservation[]
+  cases        DemoCase[]
+  legLines     MovementLegLine[]
+  requestLines DemoRequestLine[]    @relation("LinePreferredAsset")
+
+  @@unique([companyCode, assetNumber, assetSubNumber])
+  @@index([serialNumber])
+  @@index([productId])
+  /// Trigram indexes, because every search box in DIMS is an ILIKE '%...%'
+  /// and no B-tree can answer a match that does not start at the beginning.
+  @@index([serialNumber(ops: raw("gin_trgm_ops"))], map: "DemoAsset_serialNumber_trgm", type: Gin)
+  @@index([assetNumber(ops: raw("gin_trgm_ops"))], map: "DemoAsset_assetNumber_trgm", type: Gin)
+  @@index([inventoryNumber(ops: raw("gin_trgm_ops"))], map: "DemoAsset_inventoryNumber_trgm", type: Gin)
+  @@index([description1(ops: raw("gin_trgm_ops"))], map: "DemoAsset_description1_trgm", type: Gin)
+}
+
+model AssetStatus {
+  assetId            String             @id
+  status             AssetCustodyStatus @default(AVAILABLE)
+  currentLocationId  String?
+  currentCustodyType String?
+  currentCaseId      String?
+  currentLegId       String?
+  blockReasonCode    String?
+  blockNote          String?
+  blockedByUserId    String?
+  blockedAt          DateTime?
+  lastVerifiedAt     DateTime?
+  updatedAt          DateTime           @updatedAt
+
+  asset           DemoAsset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  currentLocation Location?    @relation(fields: [currentLocationId], references: [id])
+  currentCase     DemoCase?    @relation(fields: [currentCaseId], references: [id])
+  currentLeg      MovementLeg? @relation(fields: [currentLegId], references: [id])
+
+  @@index([status])
+  @@index([currentCaseId])
+}
+
+model AssetStatusHistory {
+  id             String              @id @default(uuid())
+  assetId        String
+  fromStatus     AssetCustodyStatus?
+  toStatus       AssetCustodyStatus
+  fromLocationId String?
+  toLocationId   String?
+  caseId         String?
+  legId          String?
+  reason         String?
+  actorUserId    String?
+  occurredAt     DateTime            @default(now())
+
+  asset DemoAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([assetId, occurredAt])
+}
+
+/// Reservation exclusivity. The partial unique index created in migration
+/// SQL — one ACTIVE row per asset — is the concurrency control (section 7).
+/// A read-then-write check in application code has a race window; this does
+/// not. The loser of a race gets a deterministic unique violation, which the
+/// service translates into a domain error naming the holder.
+model Reservation {
+  id               String            @id @default(uuid())
+  assetId          String
+  demoRequestId    String
+  status           ReservationStatus @default(ACTIVE)
+  reservedByUserId String
+  reservedAt       DateTime          @default(now())
+  /// Null on holds created by a submitted booking: those survive until the
+  /// review or the approval says otherwise, however long that takes. The
+  /// timed expiry only ever applied to Sales Admin's screen-side holds.
+  expiresAt        DateTime?
+  releaseReason    String?
+  releasedAt       DateTime?
+
+  asset       DemoAsset   @relation(fields: [assetId], references: [id])
+  demoRequest DemoRequest @relation(fields: [demoRequestId], references: [id], onDelete: Cascade)
+  reservedBy  AppUser     @relation(fields: [reservedByUserId], references: [id])
+
+  @@index([demoRequestId])
+  @@index([status, expiresAt])
+  /// "Is this unit spoken for", asked once per unit on the review panel.
+  @@index([assetId, status])
+}
+
+model AvailabilitySubscription {
+  id               String    @id @default(uuid())
+  productId        String
+  demoRequestId    String?
+  subscriberUserId String
+  createdAt        DateTime  @default(now())
+  notifiedAt       DateTime?
+
+  @@index([productId, notifiedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Configuration. Business rules are data, not code (AP-2). Effective dating
+// means a closed 2026 case keeps the rules it was created under.
+// ---------------------------------------------------------------------------
+
+model CategoryMaster {
+  categoryCode                String         @id
+  name                        String
+  sortOrder                   Int            @default(0)
+  orderType                   String?
+  legMaxDurationDays          Int?
+  legAgeingBasis              LegAgeingBasis @default(DISPATCH)
+  caseStatutoryLimitDays      Int            @default(180)
+  requiresInstallationCase    Boolean        @default(false)
+  requiresEvaluationAgreement Boolean        @default(false)
+  excludeFromLegEscalation    Boolean        @default(false)
+  onwardLegRequiresApproval   Boolean        @default(true)
+  onwardLegRequiresDocuments  Boolean        @default(true)
+  approverRoleKey             String?
+  closureEvidenceKeys         String[]       @default([])
+  effectiveFrom               DateTime       @default(now())
+  effectiveTo                 DateTime?
+  isActive                    Boolean        @default(true)
+
+  documentRequirements CategoryDocumentRequirement[]
+  requests             DemoRequest[]
+  cases                DemoCase[]
+  approvalMatrix       ApprovalMatrix[]
+}
+
+model DocumentType {
+  code        String  @id
+  label       String
+  description String?
+  sortOrder   Int     @default(0)
+  isActive    Boolean @default(true)
+
+  requirements CategoryDocumentRequirement[]
+  attachments  Attachment[]
+}
+
+model CategoryDocumentRequirement {
+  id               String  @id @default(uuid())
+  categoryCode     String
+  documentTypeCode String
+  isMandatory      Boolean @default(true)
+  /// JSON condition, so the channel-partner rule (FR-1.6) is configuration
+  /// rather than a branch in code. Null means it always applies.
+  appliesWhen      Json?
+  /// Distinguishes papers needed to submit from papers needed to close.
+  phase            String  @default("REQUEST")
+
+  category     CategoryMaster @relation(fields: [categoryCode], references: [categoryCode], onDelete: Cascade)
+  documentType DocumentType   @relation(fields: [documentTypeCode], references: [code])
+
+  @@unique([categoryCode, documentTypeCode, phase])
+}
+
+model ApprovalMatrix {
+  id                 String    @id @default(uuid())
+  division           Division?
+  requestingFunction String?
+  categoryCode       String
+  /// Null means the row applies to first and onward legs alike. This is what
+  /// lets Q-CAT-05 be answered as configuration rather than code.
+  isOnwardLeg        Boolean?
+  approverUserId     String?
+  approverRoleKey    String?
+  delegateUserId     String?
+  escalationUserId   String?
+  escalateAfterHours Int       @default(48)
+  effectiveFrom      DateTime  @default(now())
+  effectiveTo        DateTime?
+
+  category CategoryMaster @relation(fields: [categoryCode], references: [categoryCode], onDelete: Cascade)
+
+  @@index([categoryCode, division, requestingFunction])
+}
+
+/// The counter table. Deliberately not a SEQUENCE: sequences cache values and
+/// do not return them on rollback, which is correct for surrogate keys and
+/// wrong for a statutory document series (section 6).
+model NumberingSeries {
+  seriesCode    String   @id
+  description   String
+  prefix        String
+  sequenceWidth Int      @default(3)
+  suffixPattern String?
+  resetPolicy   String   @default("FINANCIAL_YEAR")
+  periodKey     String
+  nextValue     Int      @default(1)
+  isActive      Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
+
+  allocations NumberAllocation[]
+  starts      NumberingSeriesStart[]
+
+  @@unique([seriesCode, periodKey])
+}
+
+/// A series started where the paper process stopped: the number it starts at,
+/// the format it takes, who set it and why, and the numbers it voided. The
+/// continuity report reads the latest one for a period as the beginning of the
+/// run, so the numbers the paper used are not reported as a gap.
+model NumberingSeriesStart {
+  id            String   @id @default(uuid())
+  seriesCode    String
+  periodKey     String
+  startValue    Int
+  prefix        String
+  sequenceWidth Int
+  setAt         DateTime @default(now())
+  setByUserId   String
+  reason        String
+  voidedNumbers String[] @default([])
+
+  series NumberingSeries @relation(fields: [seriesCode], references: [seriesCode])
+
+  @@index([seriesCode, periodKey, setAt])
+}
+
+/// The register that proves each series is gapless and that every number ever
+/// issued is explainable — including cancelled ones, which are never reused.
+model NumberAllocation {
+  id                      String                 @id @default(uuid())
+  seriesCode              String
+  periodKey               String
+  sequenceValue           Int
+  formattedNumber         String                 @unique
+  allocatedAt             DateTime               @default(now())
+  allocatedByUserId       String?
+  movementLegId           String?                @unique
+  status                  NumberAllocationStatus @default(USED)
+  cancelledReasonCode     String?
+  cancelledAt             DateTime?
+  ewayBillCancelled       Boolean                @default(false)
+  ewayBillCancellationRef String?
+  /// Voided at a series start: when, by whom, why, and the movement it named.
+  voidedAt                DateTime?
+  voidedByUserId          String?
+  voidReason              String?
+  voidedLegId             String?
+
+  series      NumberingSeries @relation(fields: [seriesCode], references: [seriesCode])
+  movementLeg MovementLeg?    @relation(fields: [movementLegId], references: [id])
+
+  @@unique([seriesCode, periodKey, sequenceValue])
+  @@index([status])
+}
+
+model ReasonCode {
+  code      String       @id
+  domain    ReasonDomain
+  label     String
+  sortOrder Int          @default(0)
+  isActive  Boolean      @default(true)
+}
+
+model SystemSetting {
+  key             String   @id
+  value           String
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Request and approval.
+// ---------------------------------------------------------------------------
+
+model DemoRequest {
+  id                       String        @id @default(uuid())
+  requestRef               String        @unique
+  demoCaseId               String?
+  isOnwardLeg              Boolean       @default(false)
+  categoryCode             String
+  division                 Division
+  requestingFunction       String
+  requestorUserId          String
+  raisedByUserId           String
+  customerId               String?
+  shipToAddressId          String?
+  shipFromLocationId       String?
+  shipToPartyType          String        @default("Customer")
+  endUserLocation          String?
+  requiredByDate           DateTime?
+  /// When the demo is meant to happen, and when the requestor expects to be
+  /// finished with it. Both asked at booking and both in the future, because
+  /// they are a plan rather than a record — the dates that bind anything are
+  /// stamped from what actually happened (dispatch, installation, GRN).
+  ///
+  /// The gap between them cannot exceed the category's allowance. That is the
+  /// same number the return-by promise is computed from later, checked here
+  /// while somebody can still do something about it rather than at the end.
+  demoDate                 DateTime?
+  expectedReturnDate       DateTime?
+  boxCount                 Int?
+  approxWeightKg           Decimal?      @db.Decimal(10, 2)
+  dispatchMode             DispatchMode?
+  /// Who the carrier asks for at the pickup. Prints as the consigner's contact.
+  pickupContactName        String?
+  pickupContactPhone       String?
+  /// And where the docket reaches them, when it is somebody other than the
+  /// requestor: the holder handing over an onward box has a mailbox too.
+  pickupContactEmail       String?
+  noticePeriodAcknowledged Boolean       @default(false)
+  remarks                  String?
+  /// A tender demonstration is booked, not just addressed: the service call has
+  /// to be logged against a scheduled date, time and venue, and the tender
+  /// reference is what the customer's own body tracks it by. Only category H
+  /// asks for these, which is why they are nullable rather than a second table.
+  tenderNumber             String?
+  demonstrationAt          DateTime?
+  venue                    String?
+  /// The date the requestor is promised against, stamped at submit: the
+  /// category's allowance, capped by the adopted case's statutory deadline
+  /// minus the return buffer. This is the only clock a requestor ever sees.
+  returnByDate             DateTime?
+  status                   RequestStatus @default(DRAFT)
+  submittedAt              DateTime?
+  /// Stamped the moment the return is initiated, or the unit is adopted onward
+  /// by somebody else's booking. The requestor's obligation ends there — they
+  /// become a storage host, not a debtor. The case stays open until GRN,
+  /// because the pending movement is Sales Admin's to clear, not theirs.
+  fulfilledAt              DateTime?
+  /// Set when this request was started as a copy of another — the escape hatch
+  /// for the one-pickup-point rule ("raise a second request for the unit that
+  /// ships from elsewhere; your details copy across").
+  clonedFromRequestId      String?
+  /// How it was routed the last time it was sent. Read at every submit, never after:
+  /// turning the matrix on or off never reroutes a request already on its way.
+  routingMode              RoutingMode   @default(CATEGORY)
+  /// Which send this is. Zero for a draft; a send-back ends a round and the resend starts the next.
+  currentRound             Int           @default(0)
+  createdAt                DateTime      @default(now())
+  updatedAt                DateTime      @updatedAt
+
+  category         CategoryMaster @relation(fields: [categoryCode], references: [categoryCode])
+  demoCase         DemoCase?      @relation(fields: [demoCaseId], references: [id])
+  requestor        AppUser        @relation("RequestRequestor", fields: [requestorUserId], references: [id])
+  raisedBy         AppUser        @relation("RequestRaisedBy", fields: [raisedByUserId], references: [id])
+  customer         Customer?      @relation(fields: [customerId], references: [id])
+  shipToAddress    ShipToAddress? @relation(fields: [shipToAddressId], references: [id])
+  shipFromLocation Location?      @relation(fields: [shipFromLocationId], references: [id])
+  clonedFrom       DemoRequest?   @relation("RequestClones", fields: [clonedFromRequestId], references: [id], onDelete: SetNull)
+
+  lines         DemoRequestLine[]
+  reservations  Reservation[]
+  approvalTasks ApprovalTask[]
+  rounds        RequestRound[]
+  corrections   RequestCorrection[]
+  attachments   Attachment[]
+  legs          MovementLeg[]
+  clones        DemoRequest[]     @relation("RequestClones")
+
+  @@index([status])
+  @@index([requestorUserId])
+  @@index([clonedFromRequestId])
+  /// The request list, newest first.
+  @@index([createdAt])
+  /// Every request behind one case, which the case page and the review read.
+  @@index([demoCaseId])
+}
+
+model DemoRequestLine {
+  id                String  @id @default(uuid())
+  demoRequestId     String
+  productId         String
+  quantityRequested Int     @default(1)
+  /// The unit this line asked for, bound from the ranked slots at booking.
+  /// The requestor never sees the serial — the slot they picked was a city
+  /// and a return-by date; the binding is the system's business.
+  preferredAssetId  String?
+
+  /// The reviewer's HSN/GST decision, taken while checking against MM03.
+  /// Held on the line — not the product master, which imports own (AP-1) —
+  /// and copied onto the challan line at approval, so what was reviewed is
+  /// what gets stamped.
+  reviewedHsnCode     String?
+  reviewedGstRate     Decimal?  @db.Decimal(5, 2)
+  reviewedRateReason  String?
+  reviewedByUserId    String?
+  reviewedAt          DateTime?
+
+  /// Struck at review when the unit went to a competing request instead.
+  /// A struck line never reaches approval or a challan; the request's other
+  /// lines carry on without it.
+  struckAt     DateTime?
+  struckReason String?
+
+  demoRequest    DemoRequest @relation(fields: [demoRequestId], references: [id], onDelete: Cascade)
+  product        Product     @relation(fields: [productId], references: [id])
+  preferredAsset DemoAsset?  @relation("LinePreferredAsset", fields: [preferredAssetId], references: [id], onDelete: SetNull)
+
+  @@index([demoRequestId])
+  @@index([preferredAssetId])
+}
+
+/// One step of one round of a request's approval.
+///
+/// A request routed by the category table has one step per round, at APPROVE.
+/// One routed by the business's matrix has three — REVIEW, DESK, APPROVE — all
+/// written when it is sent, the later ones WAITING until they are reached.
+/// Who may act is the candidates table, not a column: a pool (Balendra Gillies's
+/// two reviewers) is as first-class as a single approver, and every candidate
+/// sees it, is chased about it and may decide it.
+model ApprovalTask {
+  id              String             @id @default(uuid())
+  demoRequestId   String
+  round           Int                @default(1)
+  /// Its place in the round: 1 review, 2 desk, 3 approve.
+  sequence        Int                @default(3)
+  level           ApprovalLevel      @default(APPROVE)
+  /// The desk's step names a role, read when somebody acts, not a list of people.
+  candidateRole   RoleKey?
+  /// The matrix row the step was read from, where one row decided it.
+  approvalRouteId String?
+  /// The category-table row, for a request routed the old way.
+  matrixRowId     String?
+  status          ApprovalTaskStatus @default(PENDING)
+  /// Why the step was not needed, in words, stored on the step.
+  skipReason      String?
+  /// When the step became somebody's. Everything that measures waiting counts from here.
+  activatedAt     DateTime?
+  /// Who the emailed link was sent to. The link acts as them and nobody else.
+  tokenUserId     String?
+  /// Single-use, expiring token bound to one task, so an approver can decide
+  /// straight from the email without a session (section 11).
+  tokenHash       String?            @unique
+  tokenExpiresAt  DateTime?
+  tokenUsedAt     DateTime?
+  dueAt           DateTime?
+  escalatedAt     DateTime?
+  createdAt       DateTime           @default(now())
+
+  demoRequest DemoRequest             @relation(fields: [demoRequestId], references: [id], onDelete: Cascade)
+  route       ApprovalRoute?          @relation(fields: [approvalRouteId], references: [id], onDelete: SetNull)
+  tokenUser   AppUser?                @relation("TaskTokenUser", fields: [tokenUserId], references: [id])
+  candidates  ApprovalTaskCandidate[]
+  decisions   ApprovalDecision[]
+
+  @@unique([demoRequestId, round, sequence])
+  @@index([status, dueAt])
+  @@index([demoRequestId, level])
+}
+
+/// Somebody who may act on a step. PRIMARY is who the route names; DELEGATE is
+/// the category table's standing stand-in, added to the ladder on day two.
+model ApprovalTaskCandidate {
+  id             String        @id @default(uuid())
+  approvalTaskId String
+  userId         String
+  kind           CandidateKind @default(PRIMARY)
+  createdAt      DateTime      @default(now())
+
+  task ApprovalTask @relation(fields: [approvalTaskId], references: [id], onDelete: Cascade)
+  user AppUser      @relation(fields: [userId], references: [id])
+
+  @@unique([approvalTaskId, userId])
+  @@index([userId])
+}
+
+/// One send of a request: what it said, who sent it, and how it ended.
+///
+/// The snapshot is taken when the round begins. Its fingerprint is what the
+/// desk's conditional skip compares against when the review passes, it is
+/// what "discard my corrections" puts back, and set beside the previous
+/// round's it is the field diff the people who see a resend are shown.
+model RequestRound {
+  id               String      @id @default(uuid())
+  demoRequestId    String
+  round            Int
+  routingMode      RoutingMode
+  snapshot         Json
+  contentHash      String
+  /// What changed, in the sender's words. Required for every round after the first.
+  changeNote       String?
+  sentByUserId     String
+  sentAt           DateTime    @default(now())
+  sentBackByUserId String?
+  sentBackAt       DateTime?
+  sentBackReason   String?
+
+  demoRequest DemoRequest @relation(fields: [demoRequestId], references: [id], onDelete: Cascade)
+  sentBy      AppUser     @relation("RoundSentBy", fields: [sentByUserId], references: [id])
+  sentBackBy  AppUser?    @relation("RoundSentBackBy", fields: [sentBackByUserId], references: [id])
+
+  @@unique([demoRequestId, round])
+}
+
+/// A reviewer's correction to a request, while the review is theirs (Japan's
+/// review window). One row per field that moved, kept after a discard so the
+/// trail says what was tried.
+model RequestCorrection {
+  id                String    @id @default(uuid())
+  demoRequestId     String
+  round             Int
+  field             String
+  fromValue         Json?
+  toValue           Json?
+  correctedByUserId String
+  discardedAt       DateTime?
+  createdAt         DateTime  @default(now())
+
+  demoRequest DemoRequest @relation(fields: [demoRequestId], references: [id], onDelete: Cascade)
+  correctedBy AppUser     @relation(fields: [correctedByUserId], references: [id])
+
+  @@index([demoRequestId, round])
+}
+
+/// One row of the business's approval matrix: who a requester's requests go to.
+///
+/// Keyed by the requester in a place — Balendra Gillies is two rows, South and
+/// East. A version of the sheet is applied whole; a row it no longer carries
+/// is deactivated rather than deleted, because steps point at it.
+model ApprovalRoute {
+  id              String   @id @default(uuid())
+  division        Division
+  team            String
+  region          String
+  requesterUserId String
+  reviewerUserId  String?
+  deskUserId      String?
+  managerUserId   String?
+  extensionUserId String?
+  /// Its number in the file it last came from.
+  sheetRow        Int?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  requester AppUser        @relation("RouteRequester", fields: [requesterUserId], references: [id])
+  reviewer  AppUser?       @relation("RouteReviewer", fields: [reviewerUserId], references: [id])
+  desk      AppUser?       @relation("RouteDesk", fields: [deskUserId], references: [id])
+  manager   AppUser?       @relation("RouteManager", fields: [managerUserId], references: [id])
+  extension AppUser?       @relation("RouteExtension", fields: [extensionUserId], references: [id])
+  steps     ApprovalTask[]
+
+  @@unique([requesterUserId, division, team, region])
+  @@index([requesterUserId, isActive])
+}
+
+/// More time for a demo that has overrun its allowance, asked for and decided.
+///
+/// On the movement, not the request: the seeded history legs have no request
+/// behind them, and an extension is about the demo, weeks after the booking
+/// was approved. Days are what is kept, because the demo clock can restart.
+model DemoExtension {
+  id              String          @id @default(uuid())
+  movementLegId   String
+  raisedByUserId  String
+  reason          String
+  /// The day the demo ran to when this was asked, and the day asked for.
+  runsTo          DateTime
+  askedTo         DateTime
+  days            Int
+  status          ExtensionStatus @default(PENDING)
+  decidedByUserId String?
+  /// The group mailbox the ask went to, when one of its members decided it.
+  decidedForGroupId String?
+  decidedAt       DateTime?
+  decisionNote    String?
+  dueAt           DateTime?
+  createdAt       DateTime        @default(now())
+
+  leg        MovementLeg              @relation(fields: [movementLegId], references: [id], onDelete: Cascade)
+  raisedBy   AppUser                  @relation("ExtensionRaisedBy", fields: [raisedByUserId], references: [id])
+  decidedBy  AppUser?                 @relation("ExtensionDecidedBy", fields: [decidedByUserId], references: [id])
+  candidates DemoExtensionCandidate[]
+
+  @@index([movementLegId, status])
+  @@index([status, dueAt])
+}
+
+model DemoExtensionCandidate {
+  id              String @id @default(uuid())
+  demoExtensionId String
+  userId          String
+
+  extension DemoExtension @relation(fields: [demoExtensionId], references: [id], onDelete: Cascade)
+  user      AppUser       @relation(fields: [userId], references: [id])
+
+  @@unique([demoExtensionId, userId])
+  @@index([userId])
+}
+
+/// Immutable. A reversal is a new row, never an update.
+model ApprovalDecision {
+  id              String          @id @default(uuid())
+  approvalTaskId  String
+  decision        String
+  reason          String?
+  channel         ApprovalChannel @default(APP)
+  decidedByUserId String
+  /// The group mailbox the step named, when a member of it decided: "Jorja
+  /// Gupta for Sales Admin India". Null when the step named the person.
+  forGroupUserId  String?
+  decidedAt       DateTime        @default(now())
+
+  approvalTask ApprovalTask @relation(fields: [approvalTaskId], references: [id], onDelete: Cascade)
+  decidedBy    AppUser      @relation(fields: [decidedByUserId], references: [id])
+
+  @@index([approvalTaskId])
+}
+
+// ---------------------------------------------------------------------------
+// The case and leg spine (section 4.1).
+// ---------------------------------------------------------------------------
+
+/// The root entity. One case per instrument per outing. Holds the 180-day
+/// statutory clock, which spans every leg and never resets (R-LEG-5). Closes
+/// only on GRN at the origin warehouse.
+model DemoCase {
+  id                 String     @id @default(uuid())
+  caseRef            String     @unique
+  categoryCode       String
+  division           Division
+  requestorUserId    String
+  assetId            String
+  customerId         String?
+  originLocationId   String
+  status             CaseStatus @default(OPEN)
+  /// The only two fields the case clock is computed from (C-12). No leg
+  /// operation writes either of them except the first dispatch and the GRN.
+  firstDispatchedAt  DateTime?
+  grnAt              DateTime?
+  statutoryLimitDays Int        @default(180)
+  statutoryDueDate   DateTime?
+  taxInvoiceNumber   String?
+  taxInvoiceDate     DateTime?
+  closedAt           DateTime?
+  /// Why it closed. A case that ended because the instrument came back is a
+  /// different fact from one that ended because the instrument was written off
+  /// at a customer site, and only the second one takes a unit out of the
+  /// register for good.
+  closedReasonCode   String?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  category       CategoryMaster @relation(fields: [categoryCode], references: [categoryCode])
+  requestor      AppUser        @relation(fields: [requestorUserId], references: [id])
+  asset          DemoAsset      @relation(fields: [assetId], references: [id])
+  customer       Customer?      @relation(fields: [customerId], references: [id])
+  originLocation Location       @relation(fields: [originLocationId], references: [id])
+
+  legs        MovementLeg[]
+  events      CaseEvent[]
+  requests    DemoRequest[]
+  assetStatus AssetStatus[]
+  followUps   FollowUp[]
+
+  @@index([status])
+  @@index([assetId])
+  /// The case list is ordered by this and nothing else.
+  @@index([createdAt])
+  /// "My cases" for every requestor, and the scoping the access rule applies.
+  @@index([requestorUserId])
+  /// The statutory sweep: open cases that have left Chennai.
+  @@index([status, firstDispatchedAt])
+}
+
+model MovementLeg {
+  id                      String    @id @default(uuid())
+  demoCaseId              String
+  demoRequestId           String?
+  legSequence             Int
+  /// Derived in the domain from the destination and the origin-warehouse flag.
+  /// No API accepts this from a client (C-11).
+  direction               Direction
+  /// Null until the challan is generated — the number is allocated then, not
+  /// on approval, so the series order matches challan issue order (A-3).
+  challanNumber           String?   @unique
+  /// The number this movement carried before a series start voided it.
+  voidedChallanNumber     String?
+  challanReissuedAt       DateTime?
+  challanDate             DateTime?
+  shipFromLocationId      String?
+  shipFromPartyName       String?
+  shipToAddressId         String
+  consignerPartyName      String
+  consignerGstin          String?
+  consignerAddress        String?
+  issuerGstin             String
+  placeOfSupplyState      String
+  placeOfSupplyCode       String
+  status                  LegStatus @default(DRAFT)
+  legMaxDurationDays      Int?
+  legDueDate              DateTime?
+  dispatchedAt            DateTime?
+  deliveredAt             DateTime?
+  installedAt             DateTime?
+  /// Stamped when the holder marks the demo finished on an installed unit: the
+  /// de-installation ask goes out by itself at that moment, and this is when it
+  /// went. Nothing clears it — deInstalledAt is the answer to it.
+  deInstallRequestedAt    DateTime?
+  deInstalledAt           DateTime?
+  /// Set when the holder declares the demo over. The instrument has not moved
+  /// at this point - this is the moment the follow-up clock starts for Sales
+  /// Admin, and it is deliberately distinct from dispatchedAt.
+  releasedAt              DateTime?
+  releaseNote             String?
+  /// The service call behind an installation. Case Log India returns a number
+  /// for the call and Field Service raises a work order against it; both are
+  /// quoted when anybody asks why an instrument has been at a site for a month,
+  /// so they belong on the leg rather than in somebody's inbox.
+  caseLogRequestedAt      DateTime?
+  serviceCaseNumber       String?
+  workOrderNumber         String?
+  /// The second call, to take it out again.
+  ///
+  /// An engineer books through the same queue at both ends of a demo, and each
+  /// booking comes back with its own number. One pair of columns meant the
+  /// de-installation call could not be logged at all once the installation one
+  /// had been — so the de-installation sat waiting on an engineer nobody had
+  /// asked for, which is the commonest reason a return misses its window.
+  deInstallCaseLogRequestedAt DateTime?
+  deInstallServiceCaseNumber  String?
+  grnRecordedAt           DateTime?
+  grnEvidenceRef          String?
+  grnSystemGenerated      Boolean   @default(false)
+  grnVerificationResult   String?
+  grnConditionNote        String?
+  cancelledReasonCode     String?
+  cancelledAt             DateTime?
+  ewayBillNumber          String?
+  ewayBillCancelledAt     DateTime?
+  carrierCode             String?
+  carrierToken            String?
+  awbNumber               String?
+  /// What the pickup form says about this movement. On the leg, not the
+  /// request: the box that comes home is not the box that went out.
+  boxCount                Int?
+  approxWeightKg          Decimal?  @db.Decimal(10, 2)
+  dispatchMode            DispatchMode?
+  pickupContactName       String?
+  pickupContactPhone      String?
+  /// Who hands the box over, where the docket goes. See `docketRecipients`.
+  pickupContactEmail      String?
+  dispatchConfirmationRef String?
+  /// Stamps for the three documents the system raises itself: the pickup
+  /// request sheet and the e-way bill request at challan time, the docket
+  /// when the waybill number is recorded.
+  pickupRequestedAt       DateTime?
+  /// When the carrier's booking was recorded. The rail's "Pick-up booked"
+  /// read `pickupRequestedAt`, which is stamped when the request is drawn —
+  /// so a pickup somebody had only asked for showed as booked.
+  pickupBookedAt          DateTime?
+  /// The day the carrier said it would collect, from its answer to the pickup
+  /// request. A plan recorded with the booking -- "Blue Dart collects 28-Sep"
+  /// -- and never read as the dispatch, which is the fact.
+  pickupDate              DateTime?
+  /// The pickup request and the docket, sent from Outlook rather than from
+  /// DIMS and recorded after the event ("It has already gone").
+  pickupRequestOutside    Boolean   @default(false)
+  docketSentOutside       Boolean   @default(false)
+  /// What a movement recorded after it had gone went without, by code:
+  /// NO_DOCKET, NO_EWAY_BILL, NO_PART_B. Kept on the movement and told to the
+  /// people whose case it is; the recording itself is never refused.
+  goneWithout             String[]  @default([])
+  ewayBillRequestedAt     DateTime?
+  docketSentAt            DateTime?
+  /// A requestor asking to cancel after dispatch. Nothing moves until Sales
+  /// Admin resolves it — release where it stands, or bring it back now.
+  cancellationRequestedAt          DateTime?
+  cancellationRequestedByUserId    String?
+  cancellationNote                 String?
+  totalTaxable            Decimal   @default(0) @db.Decimal(18, 2)
+  totalCgst               Decimal   @default(0) @db.Decimal(18, 2)
+  totalSgst               Decimal   @default(0) @db.Decimal(18, 2)
+  totalIgst               Decimal   @default(0) @db.Decimal(18, 2)
+  totalCess               Decimal   @default(0) @db.Decimal(18, 2)
+  totalInclTax            Decimal   @default(0) @db.Decimal(18, 2)
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  demoCase         DemoCase      @relation(fields: [demoCaseId], references: [id], onDelete: Cascade)
+  demoRequest      DemoRequest?  @relation(fields: [demoRequestId], references: [id])
+  shipFromLocation Location?     @relation("LegShipFrom", fields: [shipFromLocationId], references: [id])
+  shipToAddress    ShipToAddress @relation("LegShipTo", fields: [shipToAddressId], references: [id])
+
+  lines            MovementLegLine[]
+  events           LegEvent[]
+  numberAllocation NumberAllocation?
+  documents        GeneratedDocument[]
+  attachments      Attachment[]
+  docketSends      DocketSend[]
+  assetStatus      AssetStatus[]
+  followUps        FollowUp[]
+  extensions       DemoExtension[]
+
+  @@unique([demoCaseId, legSequence])
+  @@index([status])
+  /// Which leg of this case is live — asked once per case on every board.
+  @@index([demoCaseId, status])
+  /// The audit export, which selects a window on when the truck actually left.
+  @@index([dispatchedAt])
+  /// Challan continuity, which reads the series in date order.
+  @@index([challanDate])
+}
+
+/// Mirrors the received challan layout exactly, so the document is a
+/// projection of stored data rather than a computation at render time.
+/// Storing valuationSource is what makes a two-year-old challan explainable.
+model MovementLegLine {
+  id              String          @id @default(uuid())
+  movementLegId   String
+  lineNumber      Int
+  assetId         String?
+  productId       String
+  description     String
+  serialNumber    String?
+  quantity        Int             @default(1)
+  valuationSource ValuationSource
+  unitValue       Decimal         @db.Decimal(18, 2)
+  taxableValue    Decimal         @db.Decimal(18, 2)
+  hsnCode         String
+  gstRate         Decimal         @db.Decimal(5, 2)
+  cgstRate        Decimal         @default(0) @db.Decimal(5, 2)
+  cgstAmount      Decimal         @default(0) @db.Decimal(18, 2)
+  sgstRate        Decimal         @default(0) @db.Decimal(5, 2)
+  sgstAmount      Decimal         @default(0) @db.Decimal(18, 2)
+  igstRate        Decimal         @default(0) @db.Decimal(5, 2)
+  igstAmount      Decimal         @default(0) @db.Decimal(18, 2)
+  cessRate        Decimal         @default(0) @db.Decimal(5, 2)
+  cessAmount      Decimal         @default(0) @db.Decimal(18, 2)
+  lineTotal       Decimal         @db.Decimal(18, 2)
+  overrideReason  String?
+
+  movementLeg MovementLeg @relation(fields: [movementLegId], references: [id], onDelete: Cascade)
+  asset       DemoAsset?  @relation(fields: [assetId], references: [id])
+  product     Product     @relation(fields: [productId], references: [id])
+
+  @@unique([movementLegId, lineNumber])
+}
+
+model LegEvent {
+  id            String     @id @default(uuid())
+  movementLegId String
+  eventType     String
+  fromStatus    LegStatus?
+  toStatus      LegStatus?
+  actorUserId   String?
+  occurredAt    DateTime   @default(now())
+  payload       Json?
+
+  movementLeg MovementLeg @relation(fields: [movementLegId], references: [id], onDelete: Cascade)
+
+  @@index([movementLegId, occurredAt])
+}
+
+model CaseEvent {
+  id          String   @id @default(uuid())
+  demoCaseId  String
+  eventType   String
+  actorUserId String?
+  occurredAt  DateTime @default(now())
+  payload     Json?
+
+  demoCase DemoCase @relation(fields: [demoCaseId], references: [id], onDelete: Cascade)
+
+  @@index([demoCaseId, occurredAt])
+}
+
+// ---------------------------------------------------------------------------
+// Documents and attachments.
+// ---------------------------------------------------------------------------
+
+model DocumentTemplate {
+  id                 String   @id @default(uuid())
+  templateCode       String
+  version            Int      @default(1)
+  bodyHtml           String
+  cssText            String?
+  letterheadBlobPath String?
+  copyLabels         Json
+  scopeGstin         String?
+  effectiveFrom      DateTime @default(now())
+  isActive           Boolean  @default(true)
+
+  documents GeneratedDocument[]
+
+  @@unique([templateCode, version])
+}
+
+/// Immutable artefacts with a version chain (AP-7). A regenerated challan is a
+/// new version with a reason, never an edit in place.
+model GeneratedDocument {
+  id                 String    @id @default(uuid())
+  entityType         String
+  entityId           String
+  movementLegId      String?
+  documentTypeCode   String
+  templateId         String?
+  templateVersion    Int?
+  copyLabel          String?
+  blobPath           String
+  contentType        String    @default("application/pdf")
+  sha256             String
+  sizeBytes          Int
+  generatedAt        DateTime  @default(now())
+  generatedByUserId  String?
+  version            Int       @default(1)
+  supersedesId       String?   @unique
+  regenerationReason String?
+  signatureStatus    String    @default("UNSIGNED")
+  signedBlobPath     String?
+  signedAt           DateTime?
+  signedByName       String?
+  /// A cancelled challan is kept, not deleted or redrawn.
+  ///
+  /// The business asked for "the original file intact for audit": the bytes as
+  /// they were generated, carrying the HSN codes and rates that stood at the
+  /// time, marked cancelled rather than replaced. Storage is write-once (AP-7),
+  /// so cancelling only ever adds these two fields.
+  cancelledAt        DateTime?
+  cancelledReason    String?
+
+  template     DocumentTemplate?  @relation(fields: [templateId], references: [id])
+  movementLeg  MovementLeg?       @relation(fields: [movementLegId], references: [id])
+  supersedes   GeneratedDocument? @relation("DocumentVersions", fields: [supersedesId], references: [id])
+  supersededBy GeneratedDocument? @relation("DocumentVersions")
+
+  @@index([entityType, entityId])
+  /// The docket and the challan viewer both ask "the newest of this kind on
+  /// this movement", which was a scan of every document ever generated.
+  @@index([movementLegId, documentTypeCode, version])
+}
+
+/// A carrier DIMS can book a movement with.
+///
+/// It was a hard-coded table in two places — once in the API and once in the
+/// SPA — kept in step by a test that read one file from the other. Which is a
+/// real guard against drift and no help at all when the business adds a
+/// carrier: adding Expeditors meant a deployment, and its account code, which
+/// prints on every pickup request, had nowhere to live.
+///
+/// `key` is what a movement stores and never changes; it is generated from the
+/// name when the row is made and is not shown. `name` and `accountCode` are
+/// the two fields on the screen — what a person reads, and Acme's account
+/// with that carrier, which prints as the "Code" on the pickup form.
+///
+/// The account code used to be `Location.carrierClientCode`: one code for
+/// whatever carrier, which was true while there was one carrier.
+model LogisticsProvider {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  name        String
+  accountCode String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+/// The bytes of a document, when the deployment has a database and nowhere
+/// else to put them.
+///
+/// DIMS has a Postgres Flexible Server; it does not have a storage account,
+/// and getting one is an approval away. Meanwhile documents were being written
+/// to the App Service instance filesystem, which does not persist — so a
+/// restart lost challans the rows still swore were there, against a six-to-
+/// seven year GST retention. Here they sit inside the same backup and the same
+/// point-in-time restore as the rows that point at them.
+///
+/// The key is the primary key, which is what makes storage write-once (AP-7):
+/// a second write to the same key breaks the constraint and the database
+/// refuses, exactly as the local driver's `wx` flag and Azure's
+/// `ifNoneMatch: '*'` do. An overwrite that succeeded quietly would make the
+/// sha256 recorded beside it a lie.
+///
+/// `bytes` is never selected unless the bytes are actually wanted — Postgres
+/// stores a large `bytea` out of line and does not read it otherwise, so
+/// asking whether a document exists stays cheap.
+model DocumentBlob {
+  key        String   @id
+  bytes      Bytes
+  sha256     String
+  byteLength Int
+  createdAt  DateTime @default(now())
+}
+
+/// A paper the user attached — the evaluation agreement, the customer request,
+/// the completed carrier pickup form. Real bytes, hashed on upload.
+model Attachment {
+  id                String    @id @default(uuid())
+  demoRequestId     String?
+  movementLegId     String?
+  documentTypeCode  String
+  fileName          String
+  contentType       String
+  sizeBytes         Int
+  blobPath          String
+  sha256            String
+  uploadedByUserId  String
+  uploadedAt        DateTime  @default(now())
+  validatedByUserId String?
+  validatedAt       DateTime?
+  isDeleted         Boolean   @default(false)
+
+  demoRequest  DemoRequest? @relation(fields: [demoRequestId], references: [id], onDelete: Cascade)
+  movementLeg  MovementLeg? @relation(fields: [movementLegId], references: [id], onDelete: Cascade)
+  documentType DocumentType @relation(fields: [documentTypeCode], references: [code])
+  docketPapers DocketPaper[]
+
+  @@index([demoRequestId])
+  @@index([movementLegId])
+}
+
+/// Which instance is allowed to run a scheduled job right now.
+///
+/// The jobs run on a timer inside the API process, so a second instance means
+/// two of everything: two statutory alerts for the same case on the same day,
+/// two chases to the same person, two auto-returns racing to raise one leg.
+/// On one instance that is invisible, which is exactly why it would first be
+/// noticed by a customer getting the same email twice.
+///
+/// A row rather than a session advisory lock, because Prisma pools
+/// connections: an advisory lock taken on one connection is released when that
+/// connection goes back to the pool, which is not the lifetime of a job.
+///
+/// Acquired with a conditional upsert — `ON CONFLICT ... WHERE expiresAt <
+/// now()` — so the database does the deciding in one statement and there is no
+/// window between checking and taking.
+model JobLease {
+  name        String   @id
+  /// WEBSITE_INSTANCE_ID on App Service; a random id anywhere else.
+  holder      String
+  acquiredAt  DateTime @default(now())
+  /// Heartbeated while the work runs, so a crashed holder frees it by lapsing.
+  expiresAt   DateTime
+  lastRunAt   DateTime?
+  lastOutcome String?
+}
+
+/// One run of a scheduled job: asked for, started, finished, and what it did.
+///
+/// "Did the nightly sweep run" was answerable only from the application log,
+/// which App Service keeps for a while and nobody has when they need it.
+model JobRun {
+  id               String    @id @default(uuid())
+  name             String
+  /// QUEUED | RUNNING | DONE | FAILED
+  status           String    @default("QUEUED")
+  requestedByUserId String?
+  requestedAt      DateTime  @default(now())
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  ranForMs         Int?
+  /// What it found and what it did, in the job's own words.
+  summary          Json?
+  error            String?
+
+  @@index([name, requestedAt])
+  @@index([status])
+}
+
+/// One docket, as it actually went.
+///
+/// "Sent with the docket" was shown against every paper on the movement the
+/// moment `docketSentAt` was set, so Part B of the e-way bill — attached
+/// *after* the envelope had gone — carried a label saying it had been in it.
+/// A false statement on a paper card, in the one place a person checks what an
+/// auditor will be given.
+///
+/// The fix is not a better guess. A docket is an event with a manifest, and a
+/// manifest is a row: these two tables say what went, when, to whom and with
+/// which bytes. Everything downstream reads them rather than inferring.
+model DocketSend {
+  id            String   @id @default(uuid())
+  movementLegId String
+  sentAt        DateTime @default(now())
+  sentByUserId  String?
+  /// True when a docket had already gone for this movement. The first waybill
+  /// is sometimes the wrong one, so re-sending is allowed and recorded.
+  resent        Boolean  @default(false)
+  /// Whether a person changed the composed words before sending.
+  edited        Boolean  @default(false)
+  subject       String
+  body          String
+  /// To and cc, in the order they were addressed.
+  recipients    String[]
+  /// Warnings the sender was shown and went ahead anyway — the e-way copy that
+  /// was not in the envelope on a consignment over the threshold.
+  acknowledged  String[]
+
+  movementLeg MovementLeg  @relation(fields: [movementLegId], references: [id], onDelete: Cascade)
+  papers      DocketPaper[]
+
+  @@index([movementLegId, sentAt])
+}
+
+/// A paper that was in one envelope, by name and by hash.
+///
+/// The hash matters because the question afterwards is always "which version
+/// of the waybill did they get", and a file can be replaced under its name.
+model DocketPaper {
+  id           String @id @default(uuid())
+  docketSendId String
+  attachmentId String
+  fileName     String
+  sha256       String
+
+  docketSend DocketSend @relation(fields: [docketSendId], references: [id], onDelete: Cascade)
+  attachment Attachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+
+  @@unique([docketSendId, attachmentId])
+  @@index([attachmentId])
+}
+
+// ---------------------------------------------------------------------------
+// Notifications, ingestion, audit and the outbox.
+// ---------------------------------------------------------------------------
+
+model NotificationRule {
+  id                  String            @id @default(uuid())
+  ruleCode            String            @unique
+  level               NotificationLevel
+  triggerType         String
+  offsetDays          Int?
+  cadenceDays         Int?
+  severity            String            @default("INFO")
+  recipientRoles      String[]          @default([])
+  ccRoles             String[]          @default([])
+  templateCode        String?
+  appliesToCategories String[]          @default([])
+  isActive            Boolean           @default(true)
+}
+
+/// Following up is the part of this job that lives in somebody's memory and a
+/// spreadsheet nobody else can see. A row here is one deliberate chase: who
+/// raised it, about what, and what they said. That is the thing a centralised
+/// Excel sheet cannot hold, and it is why "we have already asked them twice"
+/// becomes a fact rather than a claim.
+///
+/// Append-only by construction (AP-5): a chase is never edited or withdrawn,
+/// because the question a month later is what was asked and when.
+model FollowUp {
+  id             String   @id @default(uuid())
+  demoCaseId     String
+  movementLegId  String?
+  /// What is being chased. Data rather than free text so the board can group
+  /// by it and show which kind of chase actually gets a response.
+  kind           String
+  note           String?
+  recipients     String
+  raisedByUserId String
+  raisedByName   String?
+  raisedAt       DateTime @default(now())
+
+  demoCase    DemoCase     @relation(fields: [demoCaseId], references: [id], onDelete: Cascade)
+  movementLeg MovementLeg? @relation(fields: [movementLegId], references: [id], onDelete: Cascade)
+
+  @@index([demoCaseId, raisedAt])
+  @@index([movementLegId, raisedAt])
+  @@index([raisedAt])
+}
+
+model NotificationLog {
+  id            String    @id @default(uuid())
+  ruleCode      String
+  entityType    String
+  entityId      String
+  scheduledFor  DateTime
+  sentAt        DateTime?
+  channel       String    @default("EMAIL")
+  recipients    String
+  status        String    @default("PENDING")
+  failureReason String?
+
+  /// Idempotent sends: the same rule cannot fire twice for the same entity
+  /// and the same scheduled moment.
+  @@unique([ruleCode, entityType, entityId, scheduledFor])
+}
+
+/// One notification as a named person will actually read it in the app.
+///
+/// The email channel records what was composed; this is the channel that needs
+/// no mailbox at all, and it is the only one that works today for a person who
+/// is looking at DIMS rather than at Outlook. Rows are written by the in-app
+/// channel adapter when the outbox drains, so an in-app notice inherits the
+/// same at-least-once delivery as the mail would have.
+///
+/// The deep link is stored as the entity it is about rather than a URL: this
+/// app has no router, so the shell resolves entityType/entityId to a screen.
+model InAppNotification {
+  id         String    @id @default(uuid())
+  userId     String
+  /// The notification kind from the registry — the same key the email channel
+  /// composed from, kept so the panel can group and the audit can be read.
+  kind       String
+  title      String
+  body       String
+  entityType String?
+  entityId   String?
+  createdAt  DateTime  @default(now())
+  readAt     DateTime?
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  /// Finding the notices that belong to a case being closed, and the orphans
+  /// left behind by one that was not — 2,833 of them on the dev database.
+  @@index([entityType, entityId])
+}
+
+model ImportBatch {
+  id               String              @id @default(uuid())
+  sourceType       String
+  sourceChannel    ImportSourceChannel
+  sourceFileName   String
+  sourceFileHash   String
+  senderAddress    String?
+  receivedAt       DateTime            @default(now())
+  uploadedByUserId String?
+  rowCount         Int                 @default(0)
+  acceptedCount    Int                 @default(0)
+  rejectedCount    Int                 @default(0)
+  unchangedCount   Int                 @default(0)
+  status           ImportStatus        @default(RECEIVED)
+  appliedAt        DateTime?
+
+  rows       ImportRow[]
+  exceptions ImportException[]
+
+  @@index([sourceType, receivedAt])
+}
+
+model ImportRow {
+  id            String  @id @default(uuid())
+  importBatchId String
+  rowNumber     Int
+  rawValues     Json
+  outcome       String
+  message       String?
+
+  batch ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+
+  @@index([importBatchId, outcome])
+}
+
+model ImportException {
+  id             String    @id @default(uuid())
+  importBatchId  String
+  rowNumber      Int?
+  exceptionType  String
+  severity       String    @default("ERROR")
+  assetId        String?
+  fieldName      String?
+  fileValue      String?
+  systemValue    String?
+  message        String
+  assignedTo     String?
+  resolvedAt     DateTime?
+  resolutionNote String?
+
+  batch ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+
+  @@index([importBatchId, resolvedAt])
+}
+
+/// Append-only, written through a single audit writer (C-6). The application
+/// database role is granted INSERT and SELECT only — see the migration.
+model AuditEvent {
+  id            String   @id @default(uuid())
+  entityType    String
+  entityId      String
+  action        String
+  fieldName     String?
+  oldValue      String?
+  newValue      String?
+  actorUserId   String?
+  actorName     String?
+  occurredAt    DateTime @default(now())
+  correlationId String?
+
+  @@index([entityType, entityId, occurredAt])
+  @@index([occurredAt])
+  /// Trigram indexes, because every search box in DIMS is an ILIKE '%...%'
+  /// and no B-tree can answer a match that does not start at the beginning.
+  @@index([action(ops: raw("gin_trgm_ops"))], map: "AuditEvent_action_trgm", type: Gin)
+  @@index([actorName(ops: raw("gin_trgm_ops"))], map: "AuditEvent_actorName_trgm", type: Gin)
+  @@index([entityId(ops: raw("gin_trgm_ops"))], map: "AuditEvent_entityId_trgm", type: Gin)
+}
+
+/// Transactional outbox (C-4). No side effect runs inside a business
+/// transaction: emails, PDF rendering and external calls are queued here and
+/// dispatched after commit, so a rolled-back transaction can never have sent
+/// a challan.
+/// A message waiting to reach somebody, and who is currently trying.
+///
+/// `lockedBy` and `lockedAt` are what make two drainers safe: a row is claimed
+/// with `FOR UPDATE SKIP LOCKED` before any handler runs, so the second
+/// instance walks past it rather than sending the same notice again.
+model OutboxMessage {
+  id            String       @id @default(uuid())
+  messageType   String
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  availableAt   DateTime     @default(now())
+  processedAt   DateTime?
+  lastError     String?
+  correlationId String?
+  createdAt     DateTime     @default(now())
+  /// Which drainer has this one in hand, and since when. A row stuck in
+  /// PROCESSING past the sweeper's patience is one whose instance died.
+  lockedBy      String?
+  lockedAt      DateTime?
+
+  @@index([status, availableAt])
+  /// The mailbox, newest first.
+  @@index([createdAt])
+}

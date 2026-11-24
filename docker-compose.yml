@@ -1,0 +1,78 @@
+# Local development database for DIMS.
+#
+# Port 5433, not the default 5432, so this never collides with another
+# project's Postgres on the same machine.
+#
+# Production runs on Azure Database for PostgreSQL Flexible Server — see
+# docs/adr/0003-nestjs-and-postgresql.md. Nothing here is used in Azure.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: dims-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dims
+      POSTGRES_PASSWORD: dims_local_dev
+      POSTGRES_DB: dims
+    ports:
+      - "5433:5432"
+    volumes:
+      - dims-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dims -d dims"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # The database the automated tests own.
+  #
+  # Separate from `db` because the suite drives the real services: it draws
+  # real challan numbers out of the statutory series and leaves the cases,
+  # notifications and outbox rows behind. Run against the development
+  # database — which is what happened until now — and the demo data fills
+  # with movements nobody made and the series shows gaps nobody can explain.
+  #
+  # Its data lives in tmpfs, so a `docker compose down` is a clean slate and
+  # there is nothing on disk to protect. Port 5435 keeps it away from the
+  # dev database (5433), any default install (5432), and the AFE
+  # Workbench's database (5434) on a machine that runs both.
+  db-test:
+    image: postgres:16-alpine
+    container_name: dims-postgres-test
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dims
+      POSTGRES_PASSWORD: dims_local_dev
+      POSTGRES_DB: dims_test
+    ports:
+      - "5435:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dims -d dims_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Azure Blob Storage, locally.
+  #
+  # Documents of record are written write-once to a blob container in Azure.
+  # Azurite speaks the same API, so the storage contract test can run the
+  # Azure driver for real instead of a mock that agrees with itself.
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    container_name: dims-azurite
+    restart: unless-stopped
+    command: ["azurite-blob", "--blobHost", "0.0.0.0", "--skipApiVersionCheck"]
+    ports:
+      - "10000:10000"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 10000 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  dims-pgdata:

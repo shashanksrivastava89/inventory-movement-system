@@ -1,0 +1,1668 @@
+/* ============================================================================================
+   DIMS — the component layer, in DIMS's own navy.
+
+   Sample Ordering's geometry (16px cards, 12px uppercase labels, rectangle buttons with one
+   filled primary, status as a filled rounded chip with a glyph, a wrong field as a red edge and
+   one quiet line) in DIMS's own colours. The first round took that app's palette token for
+   token, and the two apps became hard to tell apart ("the UI got too similar with Sample
+   Ordering -- the confusion will happen", 24-Sep-2026). So the palette starts from navy and
+   everything is built from it: the bar, the primary verb, a selection, a focus ring, a link.
+   The Acme green lives in the logo alone. The row tints are still gone: a queue is scanned
+   by its status chip, not by a highlighter across the row.
+
+   The class names did not move, so the screens did not either: `.cta .pillbtn .tag .reveal
+   .bucket .lrow .rail .sheet .stepper .tile .field-msg` mean what they meant, drawn the new
+   way. Two names changed because they clashed with Sample Ordering's: a choice is `.opt` (it
+   was `.chip`, which is Sample Ordering's status pill), and the things-left list is `.issues`
+   (DIMS's `.rail` is the journey).
+
+   Tone means state, never which screen you are on:
+     green settled · blue moving, with someone else · yellow needs a person ·
+     red wrong or blocked · grey over, inert.
+   A STATE is a filled rounded chip with a glyph and its word (`.state`); a plain FACT is the
+   same shape unfilled (`.tag`); a PLACE is a pin and a name, never a fill (`.where`).
+   Every foreground/background pair below clears 4.5:1, or 3:1 where it is large or decorative,
+   in both themes: the dark one redefines these tokens and nothing else (after :root), so a rule
+   that reaches past a token for a literal colour is a rule that breaks in the dark.
+   ============================================================================================ */
+
+:root {
+  /* UAT's pair. Instrument Sans has a real 500 and 600, so weight can carry rank without
+     jumping to 700 for everything; IBM Plex Mono is on every number that lines up in a column —
+     a challan, a serial, a clock, a rupee figure. */
+  --font-ui: 'Instrument Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-display: var(--font-ui);
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* THE PALETTE. Navy, in ten steps; everything that says "DIMS" or "press this" is one of
+     them. White on --navy-800 is 11:1, on --navy-600 6.4:1; --navy-500 is an edge or a ring,
+     never text (3.9:1). */
+  --navy-950: #081A33; --navy-900: #0B2447; --navy-800: #123768; --navy-700: #1A4A85; --navy-600: #245DA3;
+  --navy-500: #3A76C2; --navy-400: #6E98D1; --navy-300: #9CBBE3; --navy-200: #C9DAF1; --navy-100: #E4EDF9;
+  --navy-50: #F2F6FC;
+
+  /* The neutrals lean to the navy, so a grey reads as chosen rather than inherited: ink is a
+     navy-black, the page a cool off-white, a line a blue-grey. The secondary inks are a step
+     darker since 29-Sep-2026 (Shashank: "the light grey font is too hard to read"): the line
+     under a tile or a row was #566377 at 12px. */
+  --page: #F4F6FA; --ink: #0F1B2D; --ink-2: #2F3B4E; --ink-3: #465265; --muted: #465265; --deco: #6F7B8E;
+  --line: #E1E6EE; --line-strong: #C4CDD9; --line-soft: #EDF1F6; --rail: #E1E6EE; --card: #FFFFFF; --card-soft: #F5F7FB;
+  --neutral-soft: #F0F3F8; --neutral-ink: #2F3B4E;
+  /* Grounds that are not the card: a field or a control you press, a sheet or the viewer over
+     the page, the scrim under them. White in the light theme, each its own step in the dark. */
+  --field: #FFFFFF; --raised: #FFFFFF; --scrim: rgba(15, 27, 45, .42);
+  /* The one pair that inverts: a toast, a dark button. Ink as a ground with white words on it
+     is right on paper and a light slab with white words on it in the dark. */
+  --inverse: #0F1B2D; --inverse-hover: #000000; --on-inverse: #FFFFFF;
+  /* Words on a ground that is the same in both themes -- a gold or lime avatar. */
+  --ink-fixed: #0F1B2D;
+  /* A quiet verb that takes something away. */
+  --danger-ink: #8C2A25;
+
+  /* The brand roles, from the palette. The primary verb is filled --navy-800; a selection is
+     the --navy-100 tint with a --navy-600 edge; a link is --navy-600. The old names are kept
+     for the screens that read them -- `--green`, `--green-deep`, `--green-tint` and
+     `--green-ok-bg` were Sample Ordering's selection colours long before they meant a state,
+     so they point at the navy now, and a settled state has names of its own (below). */
+  --link: var(--navy-600); --cta: var(--navy-800); --cta-hover: var(--navy-900);
+  /* The hollow button's edge and words: the primary's navy, lightened in the dark to be read. */
+  --cta-line: var(--navy-800);
+  --green: var(--navy-600); --green-deep: var(--navy-800); --green-tint: var(--navy-200); --green-ok-bg: var(--navy-100);
+
+  /* STATE. Five tones, re-tuned away from Sample Ordering's and away from the navy: settled is
+     a leaf green of DIMS's own, moving a sea blue that is not the brand. Red text on a tinted
+     ground is #A5321F; the brighter #C8412E is an edge or a fill, never small text on a tint. */
+  --ok: #1F7A4A; --ok-ink: #1C6A41;
+  --blue-bg: #E3F3F9; --blue: #0B6485; --yellow-bg: #FEF6DC; --yellow: #875D06; --warn-bg: #FEF6DC; --warn: #875D06;
+  --red-bg: #FDEEEC; --red: #A5321F; --bad: #C8412E;
+  /* Red as a ground with white words on it -- an error toast, the bell's count. */
+  --bad-fill: #C8412E;
+
+  /* PLACE. Two colours, because a city on a screen means one of three things and
+     two of them are a direction: it is going TO here, or it came FROM here. The
+     third -- it is simply AT here -- wears the ink, which is why there is no third
+     colour. Both are off the five state tones: green/blue/yellow/red/grey already
+     mean settled/moving/waiting/blocked/inert, and a place is none of those. */
+  /* The teal was #0E7C7B, which is 4.4:1 against the green row ground a
+     settled case wears -- axe was right and it is a tenth off legible. */
+  --pin-from: #5B4B9A; --pin-to: #0A5F52;
+
+  /* FILLS. The washes above are the quietest tint that still reads — right behind a line of
+     text, wrong as the ground of a card, which is what made a screen of them look like a
+     wireframe. These are the same hues at the strength an accent surface wants, each with an
+     edge a shade down, so a filled thing has a ground AND an outline. */
+  --fill-green: #E3F3EA;  --edge-green: #A7D8BD;
+  --fill-blue: #E3F3F9;   --edge-blue: #A9D6E9;
+  --fill-yellow: #FEF6DC; --edge-yellow: #EAD49B;
+  --fill-red: #FDEEEC;    --edge-red: #F2C9C2;
+  --fill-grey: #F0F3F7;   --edge-grey: #DDE3EB;
+  /* The saturated end of each, for a medallion with a white glyph in it. */
+  --dot-green: #1F7A4A; --dot-blue: #0E7AA6; --dot-yellow: #8E6207; --dot-red: #C0392B; --dot-grey: #5B687A;
+  /* No row tints. A row is scanned by its status chip; a ground across the whole row was a
+     highlighter (Jorja: "the row level tints were unnecessary"). Kept as names, empty. */
+  --row-green: transparent; --row-blue: transparent; --row-yellow: transparent; --row-red: transparent; --row-grey: transparent;
+  /* The one ground a row does wear: under the pointer, so the row you are about to open is the
+     lit one. The palette's lightest navy. */
+  --row-hover: var(--navy-50);
+  /* A progress track's fill. */
+  --track-from: var(--navy-700); --track-to: var(--navy-400);
+  /* The ground of a worksheet line still to do (28-Sep): paper, warmed a shade. */
+  --paper-missing: #FFFDF3;
+
+  /* Geometry. A pill is a badge, not a button: 999px is for things that are genuinely round —
+     avatars, counts, rail nodes, status tags, progress tracks. Everything you press or type
+     into is a rectangle. */
+  --r-xs: 4px; --r-sm: 8px; --r-md: 8px; --r-lg: 16px; --r-xl: 16px; --r-pill: 999px;
+
+  /* Shallow and neutral. No control carries a shadow; the primary button's green glow was the
+     loudest thing on every screen. */
+  --shadow-card: 0 1px 2px rgba(11,36,71,.06);
+  --shadow-soft: 0 1px 3px rgba(11,36,71,.08), 0 1px 2px rgba(11,36,71,.04);
+  --shadow-lift: 0 4px 12px rgba(11,36,71,.08), 0 2px 4px rgba(11,36,71,.04);
+  --shadow-pop: 0 12px 28px rgba(11,36,71,.14), 0 4px 8px rgba(11,36,71,.06);
+  --shadow-cta: none;
+  --ring: inset 0 0 0 1px var(--line);
+  --ease: cubic-bezier(.2,.7,.2,1);
+}
+
+/* THE DARK THEME (24-Sep-2026: "add dark mode"). The same roles on a dark ground, chosen per
+   person (`app/theme.ts` puts `data-theme` on the root). The navy scale itself does not move:
+   the bar, the splash and the sign-in are navy in both themes. The page is a navy-black, a card
+   one step up, a sheet one more; ink is a cool white, never pure; each state keeps its hue and
+   trades its deep ink for a light one on a deep fill. For the screen only -- a printed challan
+   or review is paper whatever the screen was. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --page: #0B1220; --ink: #E7EDF6; --ink-2: #C9D3E2; --ink-3: #AAB6C9; --muted: #AAB6C9; --deco: #72829B;
+    --line: #243249; --line-strong: #3A4D69; --line-soft: #1B273A; --rail: #2B3B55; --card: #111A2A; --card-soft: #152032;
+    --neutral-soft: #172437; --neutral-ink: #C9D3E2;
+    --field: #0C1526; --raised: #16223A; --scrim: rgba(2, 6, 14, .68);
+    --inverse: #E7EDF6; --inverse-hover: #FFFFFF; --on-inverse: #0F1B2D;
+    --danger-ink: #F4A195;
+
+    --link: #8DB4EC; --cta: #2C65B5; --cta-hover: #3A76C2; --cta-line: #8DB4EC;
+    --green: #6E98D1; --green-deep: #C7DAF4; --green-tint: #22406A; --green-ok-bg: #172F50;
+
+    --ok: #3DBB7E; --ok-ink: #6FD6A2;
+    --blue-bg: #0E2B3B; --blue: #6CC7EC; --yellow-bg: #2D2410; --yellow: #EBC35E; --warn-bg: #2D2410; --warn: #EBC35E;
+    --red-bg: #341816; --red: #F4968A; --bad: #F07B6A;
+    --pin-from: #B3A6EE; --pin-to: #5FD0BC;
+
+    --fill-green: #0F2E21;  --edge-green: #25613F;
+    --fill-blue: #0D2A39;   --edge-blue: #215770;
+    --fill-yellow: #2B2310; --edge-yellow: #66521E;
+    --fill-red: #321715;    --edge-red: #713129;
+    --fill-grey: #182335;   --edge-grey: #33435C;
+    --dot-green: #1F8A55; --dot-blue: #1583B0; --dot-yellow: #9A6D0A; --dot-red: #C8412E; --dot-grey: #5B687A;
+    --row-hover: #182842;
+    --track-from: #3A76C2; --track-to: #9CBBE3;
+    --paper-missing: #221D10;
+
+    --shadow-card: 0 1px 2px rgba(0,0,0,.45);
+    --shadow-soft: 0 1px 3px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.3);
+    --shadow-lift: 0 4px 12px rgba(0,0,0,.5), 0 2px 4px rgba(0,0,0,.3);
+    --shadow-pop: 0 12px 28px rgba(0,0,0,.6), 0 4px 8px rgba(0,0,0,.35);
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--page); }
+/* 14px, not 15.5. A desk that works three hundred cases reads this at arm's length all day;
+   the larger size fitted about two thirds of the information on a screen. */
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 var(--font-ui); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+a { color: var(--link); text-decoration: none; font-weight: 500; }
+a:hover { color: var(--green-deep); text-decoration: underline; }
+button { font-family: inherit; cursor: pointer; color: inherit; }
+button:disabled { cursor: not-allowed; }
+input, textarea, select { font-family: inherit; color: var(--ink); }
+:focus-visible { outline: 2px solid var(--cta); outline-offset: 2px; border-radius: var(--r-sm); }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+/*
+ * Space above a block, and the only utilities in this stylesheet.
+ *
+ * A hundred and twenty-nine `style={{ marginTop: 16 }}` objects were a hundred
+ * and twenty-nine chances for a spacing change to be a twenty-file commit —
+ * and the reason the content-security policy still has to allow inline styles
+ * at all. Twelve values, because that is what the screens actually used; a
+ * thirteenth is a conversation about the scale rather than a new class.
+ */
+/*
+ * The walls still standing after the one on the button.
+ *
+ * Quiet, because the first one is the one to clear; present, because the
+ * alternative is a reviewer finding them one at a time by pressing a button
+ * that keeps refusing.
+ */
+.walls { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.walls .wall { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; color: var(--ink-2); }
+.walls .wall svg { flex: none; margin-top: 2px; color: var(--yellow); }
+
+.mt-4 { margin-top: 4px; }
+.mt-6 { margin-top: 6px; }
+.mt-8 { margin-top: 8px; }
+.mt-10 { margin-top: 10px; }
+.mt-12 { margin-top: 12px; }
+.mt-14 { margin-top: 14px; }
+.mt-16 { margin-top: 16px; }
+.mt-18 { margin-top: 18px; }
+.mt-20 { margin-top: 20px; }
+.mt-22 { margin-top: 22px; }
+.mt-24 { margin-top: 24px; }
+.mt-30 { margin-top: 30px; }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* Off-screen until it has the keyboard, then a real button at the top left. */
+.skip { position: fixed; top: 8px; left: -400px; z-index: 100; padding: 10px 16px; border-radius: 12px; background: var(--card); color: var(--ink); font-weight: 700; font-size: 14px; text-decoration: none; box-shadow: var(--ring), var(--shadow-lift); transition: left .12s var(--ease); }
+.skip:focus { left: 8px; }
+.content:focus { outline: none; }
+.content:focus-visible { outline: 2px solid var(--cta); outline-offset: -4px; }
+
+/* ---- motion ------------------------------------------------------------------------------- */
+@keyframes paneIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes chipIn { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes sheetIn { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+.pane { animation: paneIn .28s var(--ease); }
+@media (prefers-reduced-motion: reduce) { .pane, .reveal, .sheet, .opt { animation: none !important; transition: none !important; } }
+
+/* ---- type ----------------------------------------------------------------------------------- */
+/* The question is still the biggest thing on a step and still the only thing
+   at that size — it is no longer a poster. 37px over a 15.5px body was a
+   magazine; 24px over 14px keeps the same ratio and gives the answer room.
+   Instrument Sans has a real 500 and 600, so rank is carried by weight and
+   colour and 700 is spent rather than sprinkled. */
+.h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.012em; line-height: 1.25; margin: 0; }
+.sub { font-size: 13px; color: var(--muted); margin-top: 5px; line-height: 1.5; }
+.q { font-size: 24px; font-weight: 700; letter-spacing: -0.014em; line-height: 1.22; margin: 0; }
+.hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.sect { font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: .07em; text-transform: uppercase; }
+.amt { font-size: 15px; font-weight: 700; letter-spacing: 0; }
+.big-amt { font-size: 27px; font-weight: 700; letter-spacing: -0.018em; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+.mono { font-family: var(--font-mono); font-feature-settings: "tnum"; letter-spacing: -0.01em; }
+
+/* ---- layout --------------------------------------------------------------------------------- */
+/* Not a phone app, so the page may breathe. */
+/* The air came out. 42px over a 37px question was a poster with a control on
+   it; a screen is a working surface. `wide` opens to 1320 because this is a
+   desktop tool and a 1200px column on a 1920 monitor wastes a third of it. */
+.wrap { max-width: 720px; margin: 0 auto; padding: 24px 26px 56px; }
+.wrap.wide { max-width: 1320px; padding-top: 18px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
+.split.narrow { grid-template-columns: 420px minmax(0, 1fr); }
+/* A list of subjects and the message beside it. The list needs enough room
+   for a subject to be read rather than guessed at from its first four words. */
+.split.mail { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 1099px) { .split.mail { grid-template-columns: minmax(0, 1fr); } }
+/* A ring rather than a border: it holds the edge without drawing a box, which
+   is the difference between a card and a fieldset. */
+/* A hairline and a ground, not a shadow. A card that floats on a soft page is
+   the thing that made every screen read as one sheet rather than a surface
+   with things on it. */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: none; }
+.card.pad { padding: 16px 20px; }
+/* 16px between one block and the next -- the air Jorja found missing between a section's end
+   and the next one's title (note 1). */
+.card + .card { margin-top: 16px; }
+/* A card's first eyebrow is its title: 16px and bold, as Sample Ordering titles a card, rather
+   than the 10.5px caps that made every section read like a footnote. */
+.card > .sect:first-child, .card-eyebrow { font-size: 16px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.card.soft { background: var(--card-soft); border-color: var(--line-soft); }
+/* Top-aligned, not centred.
+   The foot holds Back beside a `.next` block that is itself a button and a
+   sentence, and when that sentence wraps the whole block grows — so centring
+   pushed Back down below Continue and the two buttons of one decision landed
+   on different lines. */
+.foot { display: flex; align-items: flex-start; margin-top: 26px; gap: 14px; flex-wrap: wrap; }
+.kbd { font-size: 12px; color: var(--muted); margin-left: auto; }
+.dec-head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.tabhd { padding: 12px 18px 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; background: var(--card-soft); border-top: 1px solid var(--line-soft); }
+
+/* ---- buttons -------------------------------------------------------------------------------- */
+/* No lift on hover, no glow, and a rectangle. A control that jumps a pixel
+   when the pointer crosses it is the clearest tell of a toy, and a 56px pill
+   with a green halo was the loudest thing on every screen. */
+.cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border: 1px solid var(--cta); border-radius: var(--r-sm); background: var(--cta); color: #FFF; font-size: 14px; font-weight: 700; box-shadow: none; transition: background .12s ease, border-color .12s ease, color .12s ease; text-decoration: none; }
+.cta:hover { background: var(--cta-hover); border-color: var(--cta-hover); color: #FFF; text-decoration: none; }
+.cta:disabled, .cta.off { background: var(--card-soft); border-color: var(--line); color: var(--muted); box-shadow: none; }
+.cta.sec { background: var(--field); color: var(--link); border-color: var(--line); box-shadow: none; }
+.cta.sec:hover { background: var(--card-soft); border-color: var(--ink-3); color: var(--green-deep); }
+.cta.dark { background: var(--inverse); border-color: var(--inverse); color: var(--on-inverse); box-shadow: none; }
+.cta.dark:hover { background: var(--inverse-hover); border-color: var(--inverse-hover); color: var(--on-inverse); }
+.cta.quiet { background: transparent; border-color: transparent; color: var(--danger-ink); box-shadow: none; height: 32px; font-size: 13px; font-weight: 400; }
+.cta.quiet:hover { background: var(--red-bg); border-color: transparent; color: var(--danger-ink); }
+.cta.sm { height: 32px; padding: 0 12px; font-size: 13px; }
+
+.back { border: 0; background: none; color: var(--ink-3); font-size: 13.5px; font-weight: 500; padding: 0; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.back:hover { color: var(--ink); text-decoration: none; }
+.linkbtn { border: 0; background: none; color: var(--link); font-weight: 500; font-size: 13px; padding: 0; text-align: left; }
+.linkbtn:hover { text-decoration: underline; }
+/* A destructive action sits quietly at the end of the row until you look for it. */
+.linkbtn.quiet { color: var(--muted); font-weight: 400; }
+.linkbtn.quiet:hover { color: var(--red); }
+/* Named for the vocabulary it shares with AFE, shaped like everything else
+   you press: a rectangle with a hairline. */
+/* Sample Ordering's `.btn`: a rectangle with a firm edge and a bold word. A choice is never
+   drawn like this -- choices are `.opt` -- so a thing you press reads as an action. */
+.pillbtn { height: 32px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--field); color: var(--ink); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; text-decoration: none; }
+.pillbtn:hover { background: var(--card-soft); border-color: var(--ink-3); color: var(--ink); text-decoration: none; }
+.pillbtn.dark { background: var(--inverse); border-color: var(--inverse); color: var(--on-inverse); }
+.pillbtn.dark:hover { background: var(--inverse-hover); color: var(--on-inverse); }
+.pillbtn.done { border-color: var(--edge-green); background: var(--fill-green); color: var(--ok-ink); }
+.pillbtn.sm { height: 28px; font-size: 12.5px; padding: 0 10px; }
+.pillbtn.soft { border-color: var(--line); color: var(--ink-2); font-weight: 400; }
+.pillbtn.soft:hover { background: var(--card-soft); }
+/* A step that is not the page's one verb but has to be seen (29-Sep: "Demo finished for them
+   ... getting lost ... a hollow button with navy outline"): the primary's hollow twin. */
+.pillbtn.outline { background: transparent; border-color: var(--cta-line); color: var(--cta-line); }
+.pillbtn.outline:hover { background: var(--row-hover); border-color: var(--cta-line); color: var(--cta-line); }
+/* A blocked action stays readable: grey, not faded, with its reason beside it. */
+.pillbtn.off, .pillbtn:disabled { border-color: var(--rail); background: var(--rail); color: var(--ink-3); }
+.pillbtn.off:hover, .pillbtn:disabled:hover { background: var(--rail); }
+.x { width: 28px; height: 28px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--field); color: var(--ink-3); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.x:hover { border-color: var(--red); color: var(--red); }
+.close { width: 30px; height: 30px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--field); display: inline-flex; align-items: center; justify-content: center; color: var(--ink-3); flex: none; }
+
+/* ---- inputs --------------------------------------------------------------------------------- */
+.big { width: 100%; height: 42px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 0 12px; font-size: 16px; background: var(--field); color: var(--ink); outline: none; transition: border-color .12s ease, box-shadow .12s ease; }
+.big:focus { border-color: var(--cta); box-shadow: 0 0 0 2px var(--green-ok-bg); outline: none; }
+.big.is-block { border-color: var(--red); }
+textarea.big { height: 150px; padding: 18px 20px; font-size: 18px; line-height: 1.45; resize: none; }
+.counter { font-size: 13px; color: var(--muted); margin-top: 8px; display: flex; justify-content: space-between; gap: 12px; }
+.counter .over { color: var(--red); font-weight: 700; }
+.input { width: 100%; height: 36px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 0 12px; font-size: 14px; background: var(--field); color: var(--ink); outline: none; transition: border-color .12s ease, box-shadow .12s ease; }
+.input:focus { border-color: var(--cta); box-shadow: 0 0 0 2px var(--green-ok-bg); }
+.input.is-block { border-color: var(--red); }
+textarea.input { height: auto; min-height: 92px; padding: 8px 12px; resize: vertical; line-height: 1.45; }
+/* A field that is wrong: its edge goes red and one quiet line sits under it. No box, no icon
+   -- "the validation messages are too loud" (note 1). */
+.fld:has(> .field-msg.sm) .input, .fld:has(> .field-msg.sm) .big, .input[aria-invalid="true"], .big[aria-invalid="true"] { border-color: var(--bad); }
+select.input { padding-right: 34px; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--ink-3) 50%), linear-gradient(135deg, var(--ink-3) 50%, transparent 50%); background-position: calc(100% - 18px) 20px, calc(100% - 13px) 20px; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+.field-msg { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; font-size: 14px; font-weight: 700; border-radius: 12px; padding: 10px 14px; animation: chipIn .2s var(--ease); }
+/* About the whole form: Sample Ordering's "what is left" item -- a tint, a red edge, the words in
+   ink -- beside the button it stops, rather than a red slab across the page. */
+.field-msg.block { background: var(--red-bg); color: var(--ink); border-left: 3px solid var(--bad); border-radius: var(--r-sm); font-size: 13px; font-weight: 400; padding: 8px 12px; }
+.field-msg.block svg { color: var(--bad); }
+/* Beside one control rather than about the whole screen: one 12px line in the red that reads
+   on white, under the box it is about. */
+.field-msg.sm { margin-top: 4px; font-size: 12px; font-weight: 700; padding: 0; border-radius: 0; gap: 0; background: none; color: var(--red); animation: none; }
+.field-msg.sm svg { display: none; }
+.field-msg.pending { background: var(--yellow-bg); color: var(--yellow); }
+.field-msg.warn { background: var(--warn-bg); color: var(--warn); }
+.field-msg a { color: inherit; text-decoration: underline; }
+/* The way out, inside the message that named it. Reads as part of the
+   sentence rather than as a second control somewhere else on the page. */
+.field-msg .fix { margin-left: auto; flex: none; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; font-size: 13.5px; font-weight: 700; border-radius: 999px; padding: 4px 13px; text-decoration: none; white-space: nowrap; }
+.field-msg .fix:hover { background: color-mix(in srgb, var(--card) 55%, transparent); text-decoration: none; }
+/* `.lbl`, not `label.lbl`.
+ *
+ * `Field as="group"` renders its label as a `<span>`, because a `<label>` can
+ * only point at one control and pointing it at the first chip tells a screen
+ * reader that the question is the first answer. It therefore matched nothing
+ * and rendered as unstyled inline text — which is why "Whose division" sat
+ * jammed against the eight purpose chips above it with no space and no rank,
+ * and why the Purpose step read as clutter. */
+/* 12px, bold, capitals, as Sample Ordering labels a field; the required mark is red and
+   "(optional)" drops back to ordinary type. */
+.lbl { display: block; font-size: 12px; font-weight: 700; color: var(--ink-2); margin: 18px 0 4px; letter-spacing: .04em; text-transform: uppercase; }
+.lbl .req { color: var(--bad); margin-left: 2px; }
+.lbl:first-child { margin-top: 0; }
+/* The gap goes between fields, not inside one.
+ *
+ * Every `Field` wraps its label in a `.fld` of its own, so the rule above
+ * matches every label rather than the first — which is how each stacked form
+ * came to sit with no air between its questions. A grid of fields spaces
+ * itself with `gap`, so `.fieldgrid` takes the margin back off. */
+.fld ~ .fld > .lbl { margin-top: 18px; }
+.fieldgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.fieldgrid > .fld > .lbl { margin-top: 0; }
+/* And the field after a grid or a card is the next question, so it gets the same air. */
+.fieldgrid + .fld > .lbl, .card + .fld > .lbl { margin-top: 18px; }
+/* A sheet's body in one column: a composed mail, a link, a field. */
+.sheetcol { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.optional { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; }
+
+/* ---- chips ---------------------------------------------------------------------------------- */
+/* A choice is a rectangle. Eight purpose chips as 999px lozenges in a ragged
+   three-row wrap was the single most cluttered thing in the wizard — a pill
+   has no left edge to line up, so nothing in the group reads as a column. */
+.chips { display: flex; flex-wrap: wrap; gap: 7px; }
+/* More than about four choices of one kind go in a grid: a ragged wrap has no
+   two things in a column, so the eye has nowhere to rest. Desktop gets three
+   or four across; a phone gets one. */
+.chips.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 7px; }
+.chips.grid .opt { justify-content: flex-start; }
+/* `.opt`, not `.chip`: in Sample Ordering `.chip` is the status pill, and a choice drawn like a
+   status is the CTA-that-looks-like-a-tag Jorja found (note 7). A choice is Sample Ordering's
+   purpose chip -- a bordered rectangle, and chosen is the green edge and tint. */
+.opt { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-strong); background: var(--field); color: var(--ink); border-radius: var(--r-sm); padding: 8px 13px; font-size: 13.5px; font-weight: 400; transition: border-color .12s ease, background .12s ease, color .12s ease; }
+.opt:hover { border-color: var(--green); background: var(--field); color: var(--ink); }
+/* Chosen is a tint and a ring, not a solid green block: a solid fill on one of
+   eight makes the other seven look disabled. */
+.opt.on { background: var(--green-ok-bg); border-color: var(--green); color: var(--green-deep); font-weight: 700; box-shadow: inset 0 0 0 1px var(--green); }
+.opt.more { color: var(--link); border-style: dashed; }
+.opt.sm { padding: 5px 10px; font-size: 12.5px; }
+.opt:disabled { background: var(--card-soft); color: var(--muted); border-color: var(--line-soft); box-shadow: none; }
+/* A FACT: the pill, unfilled -- a hairline and the words. A state is the same pill filled
+   (`.state`), so the two still differ at a glance without a second shape. A tone colours the
+   words and the edge and never the ground. */
+.tag { display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r-pill); padding: 2px 10px 2px 6px; font-size: 12px; font-weight: 600; background: var(--card); border: 1px solid var(--edge-green); color: var(--ok-ink); white-space: nowrap; max-width: 100%; }
+.tag.blue { border-color: var(--edge-blue); color: var(--blue); }
+.tag.yellow { border-color: var(--edge-yellow); color: var(--yellow); }
+.tag.grey { border-color: var(--line); color: var(--ink-2); }
+.tag.red { border-color: var(--edge-red); color: var(--red); }
+.tag.pad { padding: 3px 10px; }
+.tag svg { flex: none; }
+.tag .txt { overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- the two cues: where it is, and what state it is in ------------------------------------- */
+/* "These 2 visual cues are key for any logistic system." They are, and the app
+   was writing both of them as ordinary text: a city was one more segment in a
+   middot-joined identity line, and a status was a sentence somewhere above it.
+   Each gets one shape now, and the shapes are deliberately unlike each other.
+
+   A PLACE is a pin and a name, with no fill and no colour -- colour means state
+   in this app, and colouring a place would say Jodhpur was a state of affairs.
+   The glyph is what the eye lands on; weight is what lifts the name out of the
+   sentence around it.
+
+   A STATE is a filled RECTANGLE with a glyph and the word. That is the whole
+   difference from `.tag`, which is a pill and carries a plain fact -- when the
+   state looked like every other chip, a queue had to be read rather than
+   scanned. Drawn by ui/Cues.tsx; the vocabulary comes from domain/place.ts. */
+.where { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font-weight: 700; color: var(--ink); }
+.where svg { flex: none; color: var(--ink-3); }
+.where .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.where.sm { font-size: 12.5px; }
+/* Quieter by weight, not by opacity: at 80% the teal "to" read 3.9:1 on a yellow row. */
+.where .dir { font-style: normal; font-weight: 500; margin-right: 4px; }
+.where.lg { font-size: 19px; letter-spacing: -0.012em; }
+/* Where it came from, beside where it is going. Still a pin, half the voice. */
+.where.quiet { font-weight: 500; color: var(--ink-2); }
+/* Direction last, so it wins over the two variants above. The name is coloured
+   as well as the glyph: at 12px a tinted pin on its own is not a signal. */
+.where.from, .where.from svg { color: var(--pin-from); }
+.where.to, .where.to svg { color: var(--pin-to); }
+
+/* A STATE: Sample Ordering's status chip -- filled, rounded, a glyph and the word. */
+.state { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; border: 1px solid transparent; background: var(--fill-grey); color: var(--ink-2); border-radius: var(--r-pill); padding: 3px 10px 3px 8px; font-size: 12px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.state svg { flex: none; }
+.state .txt { overflow: hidden; text-overflow: ellipsis; }
+.state.green { background: var(--fill-green); color: var(--ok-ink); }
+.state.blue { background: var(--fill-blue); color: var(--blue); }
+.state.yellow { background: var(--fill-yellow); color: var(--yellow); }
+.state.red { background: var(--fill-red); color: var(--red); }
+.state.sm { padding: 1px 7px 1px 5px; font-size: 11px; gap: 5px; }
+.state.lg { padding: 5px 12px 5px 9px; font-size: 13.5px; }
+
+/* ---- the itinerary -------------------------------------------------------------------------- */
+/* Two ends and a line between them, the way a ticket draws a journey. What this
+   replaces stated the route as prose in the middle of a paragraph, so the two
+   facts a logistics desk reads first were the two hardest to find. The middle
+   carries the state, because "where is it" and "what is happening to it" are
+   one glance. Drawn by ui/Trip.tsx. */
+/* Three columns and three rows, shared by both ends and the line between them.
+   `display: contents` on the two wrappers is what makes the rows shared: with
+   each end stacked in its own column, the taller one (the destination carries
+   an address) pushed FROM and TO to different heights and the rule crossed
+   neither city. */
+.trip { display: grid; grid-template-columns: minmax(0, 1fr) minmax(184px, 1.05fr) minmax(0, 1fr); align-items: center; column-gap: 18px; row-gap: 5px; padding: 15px 18px 16px; }
+.tend, .tleg { display: contents; }
+.trip > .tend > .tlbl { grid-column: 1; grid-row: 1; align-self: end; }
+.trip > .tend > .tcity { grid-column: 1; grid-row: 2; min-width: 0; }
+.trip > .tend > .trest { grid-column: 1; grid-row: 3; align-self: start; min-width: 0; }
+.trip > .tend.to > .tlbl { grid-column: 3; text-align: right; }
+.trip > .tend.to > .tcity { grid-column: 3; justify-self: end; }
+.trip > .tend.to > .trest { grid-column: 3; text-align: right; }
+.trip > .tleg > .tbadge { grid-column: 2; grid-row: 1; align-self: end; justify-self: center; max-width: 100%; }
+.trip > .tleg > .trule { grid-column: 2; grid-row: 2; }
+.trip > .tleg > .tmid { grid-column: 2; grid-row: 3; align-self: start; }
+/* `.tlbl`, not `.tk`: that one is the countdown's number group in chrome.css. */
+/* `--muted`, not `--deco`: 10.5px is not large text, and --deco on white is
+   3:1. A label nobody can read is a label that is not there. */
+.tlbl { font-size: 10.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.tnm { font-size: 13.5px; font-weight: 700; color: var(--ink); max-width: 100%; margin-top: 2px; }
+.tdt { font-size: 12.5px; color: var(--muted); max-width: 100%; }
+.tnote { font-size: 12.5px; font-weight: 600; color: var(--ink-2); max-width: 100%; margin-top: 4px; }
+.tunder { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 6px; }
+.tend.to .tunder { justify-content: flex-end; }
+.trule { display: flex; align-items: center; width: 100%; }
+.tdot { width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--cta); flex: none; }
+.tdot.far { width: 9px; height: 9px; background: var(--card); border: 2px solid var(--cta); }
+.tbar { flex: 1 1 auto; min-width: 10px; border-top: 1.5px dashed var(--rail); }
+.tveh { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--card); color: var(--ink-2); }
+.tmid { font-size: 12px; color: var(--muted); text-align: center; max-width: 100%; min-width: 0; }
+/* The same two ends on one line of a list row: the colours say which is
+   which, so the words come off and an arrow does the work. */
+.trip-sm { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.trip-sm svg { flex: none; color: var(--deco); }
+
+/* ---- a card of facts ------------------------------------------------------------------------ */
+/* "Right now all seem at one place stacked vertically." Seven sentences under
+   each other, each a different kind of thing. The same facts in labelled cells
+   can be looked up instead of read, and the label is what makes a blank one
+   say something rather than go missing. */
+.factgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(152px, 1fr)); gap: 12px 18px; padding: 13px 18px 14px; }
+.fact { min-width: 0; }
+.fact .k { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.fact .v { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink); margin-top: 2px; overflow-wrap: anywhere; }
+.fact .m { display: block; font-size: 12.5px; color: var(--muted); margin-top: 1px; overflow-wrap: anywhere; }
+/* What is actually moving spans the row: it is the subject of the card, and
+   a booking can have more than one line. */
+.fact.all { grid-column: 1 / -1; }
+/* `.lead`, not `.big` -- `.big` is the wizard's 60px input, and a fact wearing
+   it came out as a 60px-tall bordered box with a product name inside. */
+.fact .v.lead { font-size: 15px; font-weight: 700; letter-spacing: -0.005em; margin-top: 3px; }
+.factgrid.bordered { border-top: 1px solid var(--line-soft); }
+.cnote { padding: 0 18px 14px; font-size: 13px; color: var(--ink-2); }
+/* A second block inside a card the first block already padded. */
+.cfoot { padding: 12px 18px 14px; border-top: 1px solid var(--line-soft); }
+/* A consequence is a sentence, not a badge: it gets a rectangle with a ground
+   and an edge, and it stops competing with the status tags around it. */
+.reveal { display: inline-flex; align-items: center; gap: 8px; background: var(--fill-green); color: var(--ok-ink); border: 1px solid var(--edge-green); border-radius: var(--r-sm); padding: 6px 11px 6px 6px; font-size: 13px; font-weight: 400; animation: chipIn .22s ease-out; max-width: 100%; }
+.reveal.blue { background: var(--fill-blue); color: var(--blue); border-color: var(--edge-blue); }
+.reveal.yellow { background: var(--fill-yellow); color: var(--yellow); border-color: var(--edge-yellow); }
+.reveal.red { background: var(--fill-red); color: var(--red); border-color: var(--edge-red); }
+.reveal.grey { background: var(--fill-grey); color: var(--ink-2); border-color: var(--edge-grey); }
+.reveal .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Initials are text, so they clear AA: white on the deeper green (4.51), ink on the
+   lighter gold and lime fills — the same call the primary button makes. */
+.av { width: 28px; height: 28px; border-radius: var(--r-pill); background: var(--cta); color: #FFF; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; letter-spacing: .02em; }
+.av.blue { background: var(--dot-blue); } .av.dark { background: var(--inverse); color: var(--on-inverse); } .av.gold { background: #C8920A; color: var(--ink-fixed); } .av.lime { background: #7DB747; color: var(--ink-fixed); } .av.red { background: var(--dot-red); } .av.grey { background: var(--neutral-soft); color: var(--ink-2); }
+.av.lg { width: 38px; height: 38px; font-size: 12px; } .av.xs { width: 22px; height: 22px; font-size: 9.5px; } .av.xl { width: 60px; height: 60px; font-size: 20px; }
+.stack { display: inline-flex; }
+.stack .av { margin-left: -8px; box-shadow: 0 0 0 2px var(--card); }
+
+/* ---- a person, the same everywhere (ui/Person.tsx) ------------------------------------------
+   Sample Ordering's avatar -- initials in deep green on the green tint -- then the name, the
+   address in mono under it, and what they may do as unfilled facts. A group mailbox is blue and
+   wears a glyph: it is a list of people, not one. */
+.pav { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: var(--r-pill); background: var(--green-tint); color: var(--green-deep); font-weight: 700; letter-spacing: .02em; }
+.pav.md { width: 34px; height: 34px; font-size: 12.5px; }
+.pav.sm { width: 26px; height: 26px; font-size: 10.5px; }
+.pav.lg { width: 44px; height: 44px; font-size: 15px; }
+.pav.group { background: var(--blue-bg); color: var(--blue); }
+.person { display: flex; align-items: flex-start; gap: 10px; min-width: 0; text-align: left; }
+.person .p-body { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.person .p-name { font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; line-height: 1.35; }
+.person .p-mail { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); overflow-wrap: anywhere; }
+.person .p-note { font-size: 12.5px; color: var(--ink-2); }
+.person .p-roles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.person .p-via { border-style: dashed; }
+.person .p-kind { font-weight: 700; }
+.person .p-aside { margin-left: auto; flex: none; display: flex; gap: 6px; align-items: center; }
+.person.off .p-name, .person.off .p-mail { color: var(--muted); }
+.person.sm { gap: 8px; }
+.person.sm .p-name { font-size: 13.5px; }
+.pcell { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.pcell .pc-body { display: flex; flex-direction: column; min-width: 0; }
+.pcell .pc-name { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcell .pc-mail { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcell.none { color: var(--muted); font-style: italic; }
+/* Named, and no longer able to act: a request routed here would stop, so it is marked. */
+.pcell.off .pc-name { color: var(--yellow); text-decoration: underline dotted; text-underline-offset: 2px; }
+
+/* ---- the switcher's one list (shell/sheets.tsx) --------------------------------------------- */
+.people-pick { display: flex; flex-direction: column; gap: 2px; max-height: min(56vh, 520px); overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-lg); padding: 4px; }
+.pp-row { display: flex; align-items: center; gap: 12px; border-radius: var(--r-sm); }
+.pp-row:hover { background: var(--row-hover); }
+.pp-row.on { background: var(--green-ok-bg); }
+.pp-main { flex: 1; min-width: 0; background: none; border: 0; padding: 8px 10px; border-radius: var(--r-sm); color: var(--ink); }
+.pp-as { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 46%; padding-right: 8px; }
+@media (max-width: 640px) {
+  .pp-row { flex-direction: column; align-items: stretch; gap: 0; }
+  .pp-as { max-width: none; justify-content: flex-start; padding: 0 10px 8px 44px; }
+}
+
+/* ---- the phone's nav sheet: the rail's glyphs, on paper ------------------------------------- */
+.menu-list { display: flex; flex-direction: column; gap: 2px; }
+.menu-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font-size: 14px; font-weight: 600; text-align: left; }
+.menu-row:hover { background: var(--row-hover); }
+.menu-row .menu-label { flex: 1; min-width: 0; }
+.menu-glyph { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.menu-glyph.amber { background: var(--hue-amber-bg); color: var(--hue-amber); } .menu-glyph.sky { background: var(--hue-sky-bg); color: var(--hue-sky); }
+.menu-glyph.mint { background: var(--hue-mint-bg); color: var(--hue-mint); } .menu-glyph.coral { background: var(--hue-coral-bg); color: var(--hue-coral); }
+.menu-glyph.lilac { background: var(--hue-lilac-bg); color: var(--hue-lilac); } .menu-glyph.rose { background: var(--hue-rose-bg); color: var(--hue-rose); }
+.menu-glyph.aqua { background: var(--hue-aqua-bg); color: var(--hue-aqua); } .menu-glyph.sand { background: var(--hue-sand-bg); color: var(--hue-sand); }
+.stack .av:first-child { margin-left: 0; }
+
+/* ---- toggles -------------------------------------------------------------------------------- */
+/* A pill of two or three answers. `flex: none` matters: the toggle sits in a flex row beside a
+   question that can be long, and without it the pill shrinks and clips the answers. */
+.tog { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; background: var(--field); }
+.tog button { border: 0; background: none; padding: 7px 14px; font-size: 13px; font-weight: 400; color: var(--ink-3); white-space: nowrap; }
+.tog button.on { background: var(--inverse); color: var(--on-inverse); font-weight: 700; }
+.tog.wide { display: flex; width: 100%; }
+.tog.wide button { flex: 1; }
+.tog.sm button { padding: 5px 10px; font-size: 12px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line-soft); font-size: 16px; }
+.row > span { min-width: 0; }
+.row:last-child { border-bottom: 0; }
+
+/* ---- stepper -------------------------------------------------------------------------------- */
+/* How far along, and how far to go. The bar is numbered because "3" answers
+   "where am I" without a sentence, and because seven unnumbered dashes read
+   as a loading skeleton -- which is literally what they were, the fill having
+   been written against a class the component stopped rendering. */
+.stepper { display: flex; gap: 10px; }
+.seg { flex: 1; border: 0; background: none; padding: 0; text-align: left; min-width: 0; text-decoration: none; }
+.seg:hover { text-decoration: none; }
+.seg .fill { height: 3px; border-radius: 999px; background: var(--rail); overflow: hidden; display: block; }
+.seg .fill i { display: block; height: 100%; width: 0; background: var(--cta); border-radius: 999px; transition: width .35s var(--ease); }
+.seg.done .fill i, .seg.on .fill i { width: 100%; }
+.seg .lab { font-size: 12.5px; color: var(--muted); margin-top: 8px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; font-weight: 400; }
+.seg .lab .num { font-size: 11px; font-weight: 600; color: var(--deco); font-variant-numeric: tabular-nums; }
+.seg .lab .txt { overflow: hidden; text-overflow: ellipsis; }
+.seg:hover .lab { color: var(--ink-2); }
+.seg.on .lab { color: var(--ink); font-weight: 600; }
+.seg.on .lab .num { color: var(--cta); }
+.seg.done .lab { color: var(--ink-3); }
+.seg.done .lab .num { color: var(--ink-3); }
+/* A step further on than the Continue button would let you go is not a link.
+   The breadcrumb used to walk past the validation the button enforces. */
+.seg.locked { cursor: not-allowed; }
+.seg.locked .lab, .seg.locked .lab .num { color: var(--deco); }
+.seg.locked:hover .lab { color: var(--deco); }
+.seg .lab .dot { width: 7px; height: 7px; border-radius: 999px; background: var(--red); flex: none; }
+.seg .lab .dot.pending { background: #C8920A; }
+
+/* ---- upload and papers ---------------------------------------------------------------------- */
+/* `.drop` itself lives in chrome.css, beside the paper cards it dresses. Two
+   versions of it were loaded, the later one won every property it declared,
+   and the earlier one -- a centred 28px dashed box -- had not drawn anything
+   on screen for some time. Only the hidden file input was still doing work. */
+/* The request card. The instrument is the subject, so it is the largest
+   thing on the card; the consignee is the second fact, not the first. */
+.rc-line { font-size: 15px; font-weight: 700; letter-spacing: -0.005em; }
+.rc-to { font-size: 13.5px; font-weight: 700; }
+
+.doc { display: flex; align-items: center; gap: 12px; padding: 9px 14px; }
+.doc + .doc { border-top: 1px solid var(--line-soft); }
+.doc .meta { min-width: 0; flex: 1; }
+/* `display: block`, which these needed all along.
+   Both were spans with `overflow: hidden` on them, which does nothing to an
+   inline box -- so the label and the file name ran together into
+   "Signed Sales Evaluation Agreementsales_eval_agreement.pdf" and neither
+   line could ellipsis. */
+.doc .name { display: block; font-size: 13.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc .desc { display: block; font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+.doc-fields { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.doc-fields .k { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.doc-fields .cell { width: 126px; }
+.doc-fields .cell.sm { width: 84px; }
+/* An input fills its cell. `width: auto` on an input is its size attribute,
+   not its container -- both of these were 205px wide inside cells of 130 and
+   90, so the GST box was drawn hanging off the right edge of the card. */
+.doc-fields .input { width: 100%; height: 32px; font-size: 13.5px; }
+.doc-fields .input.mtx-select { width: auto; min-width: 170px; }
+.foot.pager { justify-content: center; gap: 18px; }
+
+/* ---- buckets + lists (aggregation first) ---------------------------------------------------- */
+.buckets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.buckets.four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.buckets.five { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+/* Six in a row where they fit, three by two where they do not: each keeps room for its sentence. */
+.buckets.six { grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: 10px; }
+/* The landing tiles. Smoother than the rest on purpose: this is the first
+   thing seen each morning, and it should read as a place rather than a form. */
+/* A tile is a filled surface with an edge and a medallion, not a white card
+   with a tinted ghost behind it. The glyph is read before the sentence, which
+   is the difference between scanning and reading. */
+.bucket { border-radius: var(--r-lg); padding: 12px 16px; border: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; gap: 3px; min-height: 0; text-align: left; font: inherit; color: var(--ink); cursor: pointer; transition: box-shadow .12s ease, border-color .12s ease; }
+.bucket:hover { border-color: var(--ink-3); }
+.bhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 3px; }
+.bucket .ico { width: 28px; height: 28px; border-radius: var(--r-pill); background: var(--dot-grey); color: #FFF; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.bucket .n { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; color: var(--ink-2); }
+.bucket .n small { font-size: 15px; font-weight: 700; letter-spacing: 0; color: var(--ink-2); }
+.bucket .t { font-size: 13.5px; font-weight: 700; }
+.bucket .d { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
+/* A tile is a white card; its tone is the medallion and the number, never the ground. */
+.bucket.yellow .ico { background: var(--dot-yellow); } .bucket.yellow .n { color: var(--yellow); }
+.bucket.blue .ico { background: var(--dot-blue); } .bucket.blue .n { color: var(--blue); }
+.bucket.green .ico { background: var(--dot-green); } .bucket.green .n { color: var(--ok-ink); }
+.bucket.red .ico { background: var(--dot-red); } .bucket.red .n { color: var(--red); }
+/* Chosen is a firm ink ring. On five filled tiles the tile's own colour is
+   already spoken for. */
+.bucket.on { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+.list { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); margin-top: 12px; overflow: hidden; box-shadow: none; animation: paneIn .2s var(--ease); }
+/* The section head is a filled bar, not a floating caption. */
+.list .sect { padding: 8px 14px; background: var(--card-soft); border-bottom: 1px solid var(--line-soft); }
+.list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.list-head .sect { flex: 1 1 auto; min-width: 0; }
+/* Left padding the eyebrow's own, so an aside that wraps under it on a phone lines up with it. */
+.list-aside { flex: none; padding: 6px 12px 6px 14px; }
+/* A row has room round it (24-Sep-2026: "very congested -- too much text and also in bold
+   in a very less space"): 14px above and below, the name the one bold thing, the line under
+   it in the regular weight. */
+.lrow { display: grid; grid-template-columns: var(--cols, 38px minmax(0, 1fr) 120px minmax(0, 240px) 104px 22px); gap: 16px; align-items: center; padding: 14px 18px 14px 15px; border-bottom: 1px solid var(--line-soft); border-left: 3px solid transparent; color: inherit; text-decoration: none; font-weight: 400; width: 100%; text-align: left; background: none; border-right: 0; border-top: 0; font-family: inherit; font-size: inherit; }
+.lrow:last-child { border-bottom: 0; }
+/* No tint by tone: the row's status chip says where it is. */
+.lrow:hover { background: var(--row-hover); text-decoration: none; }
+/* A row that opens nothing wears no hover: the ground says "press me". */
+.lrow.still:hover { background: none; }
+.lrow .ttl { display: block; font-size: 14px; font-weight: 600; letter-spacing: -0.003em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Two lines, then stop. Cut to one line, an identity line loses whichever
+   fact happens to be last -- the catalogue row read "12018025 · all 3 free · i…"
+   at 1440, which is the facts item 9 asked for, present and unreadable. */
+.lrow .id { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 12.5px; color: var(--ink-3); margin-top: 4px; overflow: hidden; white-space: normal; line-height: 1.45; }
+/* A reference number is one thing. REQ-2026-00033 is full of break
+   opportunities and wrapped to two lines in a slot five pixels too narrow. */
+/* The state, at the head of the identity line and in the ink. A row whose
+   only statement of where the thing is is a glyph on the left is a row you
+   have to decode. */
+.lrow .st { color: var(--ink-2); font-weight: 600; }
+.lrow .st::after { content: '·'; color: var(--deco); font-weight: 400; margin: 0 6px; }
+/* Places inside the line are read, not shouted: the pin says it is a place. */
+.lrow .id .where { font-weight: 500; color: var(--ink-2); }
+.lrow .amt { font-size: 12.5px; font-weight: 500; color: var(--ink-2); text-align: right; white-space: nowrap; }
+.lrow .chev { color: var(--ink-3); }
+.lrow .namecol { min-width: 0; }
+.lrow .tagcol { min-width: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+/* A row with its own control is a container, not a link: the link is inside it
+   and covers the part that opens the thing. */
+.lrow .reach { grid-column: 1 / 3; display: grid; grid-template-columns: subgrid; align-items: center; gap: inherit; min-width: 0; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; text-decoration: none; }
+.lrow .reach:hover { text-decoration: none; }
+@supports not (grid-template-columns: subgrid) {
+  .lrow .reach { display: flex; gap: 16px; }
+}
+/* The chip is what the row is for. It wraps rather than truncating, even
+   though that makes rows uneven — a clipped reason is no reason at all. */
+.lrow .tagcol .tag { white-space: normal; align-items: flex-start; }
+.lrow .tagcol .tag .txt { overflow: visible; text-overflow: clip; white-space: normal; line-height: 1.3; }
+.lrow .tagcol .tag svg { margin-top: 2px; }
+.prog { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); font-weight: 700; }
+.empty { padding: 28px 20px; text-align: center; color: var(--muted); font-size: 13.5px; }
+
+/* What was chosen, and the way to change your mind: the answer to a question,
+   standing where the search box stood.
+
+   The child classes are spelled out rather than shortened. `.who` was the
+   obvious name and it is taken -- by the sidebar's person button, which lives
+   in the dark chrome and sets white text -- so the first draft of this card
+   rendered a white customer name on a white ground. That is the same fault as
+   the bell's invisible notice titles, twice in one pass, which is why
+   `guards/styles.test.ts` now refuses a class defined in both stylesheets. */
+.chose { display: flex; align-items: flex-start; gap: 11px; margin-top: 6px; padding: 12px 15px; border-radius: 12px; background: var(--card-soft); box-shadow: var(--ring); }
+.chose > svg { flex: none; margin-top: 3px; color: var(--ink-3); }
+.chose-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.chose-name { font-size: 15px; font-weight: 650; color: var(--ink); }
+.chose-line { font-size: 13px; color: var(--muted); }
+.chose-why { font-size: 13px; color: var(--ink-3); }
+.chose .linkbtn { flex: none; margin-top: 2px; }
+
+/* ---- picking things off a list ---------------------------------------------------------------- */
+/*
+ * A selection row, as distinct from `.lrow`, which is a link. The difference
+ * has to be legible before the press: a box on the left, no chevron on the
+ * right, and a ground that changes the moment it is ticked. See ui/Pick.tsx
+ * for what went wrong with a catalogue built out of link rows.
+ */
+/* In the register the rest of the app is in: a 10px rectangle with a hairline,
+   no shadow, and rows at the density of a list rather than of a landing page.
+   Six suggestions at 15.5px and 62px of dead padding was the loudest block on
+   any screen and pushed every remaining field of the form off the bottom. */
+.picks { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); margin-top: 12px; overflow: hidden; box-shadow: none; }
+/* A suggestion list is an overlay on a form, so it is capped and scrolls inside
+   the cap: the fields under it stay where the person can see them. */
+.picks.cap { max-height: 268px; overflow: hidden auto; }
+.picks-head { padding: 11px 14px 2px; }
+.pick { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 12px; align-items: start; width: 100%; text-align: left; padding: 9px 14px 10px 13px; border: 0; border-bottom: 1px solid var(--line-soft); background: none; font: inherit; color: inherit; transition: background .12s var(--ease); }
+.pick:last-child { border-bottom: 0; }
+/* `.dpick` over in chrome.css is a docket row's cell, not one of these.
+   A single choice has no box, so it has no lead column and needs less air:
+   the row is a search result you press, not a thing you tick. */
+.pick.one { grid-template-columns: minmax(0, 1fr) auto; padding: 7px 14px 8px; }
+.pick.one .ttl { font-size: 13.5px; }
+.pick.one .facts { font-size: 12px; }
+.pick:hover:not(:disabled) { background: var(--card-soft); }
+.pick .box { width: 18px; height: 18px; margin-top: 1px; border-radius: var(--r-xs); border: 2px solid var(--rail); background: var(--field); display: inline-flex; align-items: center; justify-content: center; color: transparent; flex: none; transition: background .12s var(--ease), border-color .12s var(--ease), color .12s var(--ease); }
+.pick:hover:not(:disabled) .box { border-color: var(--green); }
+.pick .body { min-width: 0; }
+.pick .ttl { display: block; font-size: 14px; font-weight: 700; line-height: 1.3; }
+.pick .facts { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; margin-top: 2px; }
+.pick .note { display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.pick .note svg { flex: none; margin-top: 3px; color: #C8920A; }
+.pick .stat { text-align: right; white-space: nowrap; padding-top: 1px; }
+.pick .stat b { display: block; font-size: 13.5px; font-weight: 700; letter-spacing: -0.005em; }
+.pick .stat span { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; font-weight: 400; }
+/* `.norow`, not `.why`: chrome.css claims `.why` for the blocked-reason
+   panel beside a Next button, and its margin was landing on this. */
+.pick .stat .norow { display: block; max-width: 230px; white-space: normal; font-size: 12.5px; line-height: 1.45; color: var(--muted); text-align: right; }
+/* `.pick .stat span` is a blanket rule; a place cue inside it is still a row. */
+.pick .stat .where { display: inline-flex; }
+.pick .stat .where .nm { display: inline; }
+
+/* Chosen. A tick, a tinted ground and an edge down the left, so the answer to
+   a press is on the row that was pressed and not only in the bar below. */
+.pick.on { background: var(--green-ok-bg); }
+.pick.on:hover { background: var(--green-tint); }
+.pick.on::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--cta); }
+.pick.on .box { background: var(--cta); border-color: var(--cta); color: #FFF; }
+.pick.on .ttl { color: var(--green-deep); }
+
+/* Ruled out. Still shown, because "is there one?" deserves an answer, and the
+   answer is where the count would have been. */
+.pick.off { cursor: default; background: var(--card-soft); }
+.pick.off .ttl { color: var(--ink-3); font-weight: 600; }
+.pick.off .facts { color: var(--muted); }
+.pick.off .box { border-style: dashed; color: var(--deco); background: none; }
+
+/* What has been chosen, kept in view. Sticks to the bottom of the step so the
+   first press changes a sentence already on screen. */
+.picks + .pickbar { margin-top: -10px; }
+.pickbar { position: sticky; bottom: 10px; z-index: 2; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow-soft); }
+.pickbar .pb-lead { font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+.pickbar .pb-body { font-size: 12.5px; color: var(--ink-3); min-width: 0; flex: 1 1 220px; line-height: 1.45; }
+.pickbar .pb-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.pickbar .pb-chip { display: inline-flex; align-items: center; gap: 7px; max-width: 260px; border: 1px solid var(--green-tint); background: var(--green-ok-bg); color: var(--green-deep); border-radius: 999px; padding: 4px 10px 4px 12px; font: inherit; font-size: 12.5px; font-weight: 600; }
+.pickbar .pb-chip .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pickbar .pb-chip svg { flex: none; opacity: .65; }
+.pickbar .pb-chip:hover { border-color: var(--red); background: var(--red-bg); color: var(--red); }
+.pickbar .pb-chip:hover svg { opacity: 1; }
+.pickbar .pb-note { display: block; margin-top: 7px; font-size: 12.5px; color: var(--muted); }
+.pickbar.none { box-shadow: none; }
+.pickbar.none .pb-lead { color: var(--muted); font-weight: 400; }
+@media (max-width: 560px) {
+  .pick { grid-template-columns: 20px minmax(0, 1fr); }
+  .pick .stat { grid-column: 2; text-align: left; margin-top: 6px; }
+  .pick .stat b, .pick .stat span { display: inline; }
+  .pick .stat span::before { content: ' ·  '; }
+  .pick .stat .norow { text-align: left; max-width: none; }
+}
+
+/* ---- the rail ------------------------------------------------------------------------------- */
+.rail { display: flex; align-items: flex-start; justify-content: center; margin-top: 26px; flex-wrap: wrap; }
+.node { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 132px; text-align: center; font-size: 13px; color: var(--muted); }
+.node b { color: var(--ink); display: block; }
+.node .s { display: block; line-height: 1.35; }
+/* A stop that can be opened. It keeps the look of the ones that cannot, so
+   the rail still reads as a journey rather than as a row of buttons. */
+button.node { border: 0; background: none; font: inherit; padding: 4px 2px; border-radius: 14px; }
+button.node:hover { background: var(--card-soft); }
+button.node:hover b { color: var(--link); }
+.dot { width: 40px; height: 40px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: var(--card); border: 2px solid var(--rail); color: var(--muted); font-weight: 700; font-size: 12px; flex: none; }
+/* `s-` on the state, so a node's word cannot collide with a block's. */
+.dot.s-done { background: var(--cta); border-color: var(--cta); color: #FFF; }
+.dot.s-next { border: 3px solid #E5A93B; color: var(--warn); }
+.dot.s-bad { background: var(--red-bg); border-color: var(--red); color: var(--red); }
+/* Grey and inert: the journey went past this and it never happened. Dashed
+   rather than toned, because a tone here would read as a state of affairs. */
+.dot.s-skipped { background: var(--card-soft); border-style: dashed; color: var(--muted); }
+.link { flex: 1; max-width: 70px; min-width: 18px; height: 3px; background: var(--rail); border-radius: 999px; margin-top: 19px; }
+.link.done { background: var(--green); }
+
+/* ---- checklists, flags, judgment rows -------------------------------------------------------- */
+.check { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); font-size: 15px; }
+button.check { width: 100%; text-align: left; background: none; border-left: 0; border-right: 0; border-top: 0; font: inherit; color: inherit; }
+.check:last-child { border-bottom: 0; }
+.tick { width: 28px; height: 28px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.tick.ok { background: var(--fill-green); color: var(--ok-ink); }
+.tick.todo { background: var(--yellow-bg); color: var(--yellow); }
+.tick.bad { background: var(--red-bg); color: var(--red); }
+.tick.lg { width: 34px; height: 34px; }
+.tick.warn { background: var(--yellow-bg); color: var(--yellow); }
+.tick.ready { background: var(--card); border: 2px solid var(--cta); color: var(--link); }
+.tick.off { background: var(--card); border: 2px solid var(--rail); color: var(--ink-3); }
+button.tick { cursor: pointer; font: inherit; padding: 0; }
+button.tick:disabled { cursor: default; }
+button.tick.off:hover:not(:disabled) { border-color: var(--green); color: var(--link); }
+.flag { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 16px 20px; border-bottom: 1px solid var(--line-soft); }
+.flag:last-child { border-bottom: 0; }
+.flag.cleared { background: var(--card-soft); }
+.flag .t { font-size: 16px; font-weight: 700; line-height: 1.3; }
+.flag .d { font-size: 14px; color: var(--ink-2); margin-top: 4px; line-height: 1.5; }
+.flag .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.jrow { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 18px; border-bottom: 1px solid var(--line-soft); }
+.jrow:last-child { border-bottom: 0; }
+.jrow .t { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.jrow .s { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.vbadge { font-size: 12.5px; font-weight: 700; color: var(--link); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.vbadge.bad { color: var(--red); }
+.vbadge.soft { color: var(--muted); }
+
+/* ---- field/value rows and dense tables -------------------------------------------------------- */
+.korow { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 14px; align-items: center; padding: 11px 18px; border-bottom: 1px solid var(--line-soft); }
+.korow:last-child { border-bottom: 0; }
+.korow .fv { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; align-items: center; min-width: 0; }
+.korow .f { font-size: 14px; color: var(--ink-2); }
+.korow .v { font-family: ui-monospace, Consolas, "Courier New", monospace; font-size: 15px; font-weight: 700; word-break: break-word; min-width: 0; }
+.korow .v.soft { font-family: inherit; font-weight: 400; color: var(--muted); font-size: 14px; }
+.korow .v.plain { font-family: inherit; }
+.korow .note { display: block; font-size: 12.5px; color: var(--muted); font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; font-weight: 400; margin-top: 2px; }
+.mtx { width: 100%; border-collapse: collapse; font-size: 14px; }
+.mtx th { text-align: left; font-size: 11.5px; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.mtx td { padding: 9px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+.mtx tr.changed td { background: var(--red-bg); color: var(--red); font-weight: 700; }
+.mtx-wrap { overflow-x: auto; }
+/* A master is read by scanning down a column, so the head stays put and the
+   numbers line up. Fifty rows at a time: a table you scroll past is a table
+   nobody reads to the end of. */
+.mtx.sticky thead th { position: sticky; top: 0; z-index: 1; background: var(--card); box-shadow: inset 0 -1px 0 var(--line); }
+.mtx th.r, .mtx td.r { text-align: right; }
+/* A code is read whole: DIMS-00177 broken at its hyphen reads as two things. */
+.mtx td.mono { font-family: var(--font-mono); font-size: 13px; letter-spacing: -0.01em; white-space: nowrap; }
+.mtx tbody tr:hover td { background: var(--row-hover); }
+/* The row's own action stays in view however far the table scrolls: a wide master pushed its
+   Change link off the right-hand edge, so the one thing to press was the one thing not there. */
+.mtx.acts tbody tr { cursor: pointer; }
+.mtx.acts th.act, .mtx.acts td.act { position: sticky; right: 0; z-index: 1; background: var(--card); box-shadow: inset 1px 0 0 var(--line), -8px 0 12px -10px rgba(34, 34, 34, .18); text-align: right; white-space: nowrap; }
+.mtx.acts.sticky thead th.act { z-index: 2; }
+.mtx.acts tbody tr:hover td.act { background: var(--row-hover); }
+
+/* ---- a group mailbox and who reads it (screens/admin/Users.tsx) ----------------------------- */
+.grp-members { display: flex; flex-direction: column; gap: 8px; }
+.grp-member { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.grp-member .pcell { flex: 1 1 260px; }
+.grp-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.grp-add .input, .grp-add select { flex: 1 1 260px; max-width: 360px; }
+.mtx .deco { color: var(--deco); }
+
+/* ---- tabs ----------------------------------------------------------------------------------- */
+/* Only where a screen is genuinely several screens. Never as a way to fit
+   more features onto one. */
+/* A column header that sorts. The arrow points down for descending and turns
+   over for ascending; a header nobody has pressed keeps it faint. */
+.sorth { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; font: inherit;
+  color: inherit; cursor: pointer; padding: 0; text-align: inherit;
+  /* A button does not inherit it, so a sortable header would be the one
+     column heading in lower case. */
+  text-transform: inherit; letter-spacing: inherit; }
+.sorth svg { opacity: .25; transition: opacity .12s, transform .12s; }
+.sorth:hover svg { opacity: .6; }
+.sorth.on { color: var(--ink); }
+.sorth.on svg { opacity: 1; }
+.sorth.on.up svg { transform: rotate(180deg); }
+.mtx th:has(.sorth) { padding-top: 0; padding-bottom: 0; }
+
+/* An eyebrow that is the first thing inside a padded card. */
+.card-eyebrow { padding: 16px 20px 4px; }
+/* A card's own content, under its eyebrow: what the inline paddings on Master data used to say. */
+.card-body { padding: 4px 20px 16px; }
+.card-body + .card-body { padding-top: 0; }
+/* Underlined, as Sample Ordering draws them: the one kind of tab (a second, pill-shaped
+   `.tabs` rule used to sit above this one and lose). */
+.tabs { display: flex; gap: 4px; margin-top: 22px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tab { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 400; color: var(--ink-2); padding: 8px 12px 10px; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
+.tab:hover { color: var(--ink); }
+.tab.on { color: var(--ink); font-weight: 700; border-bottom-color: var(--green); }
+.tab .tn { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--neutral-soft); border-radius: 999px; padding: 1px 8px; }
+.tab.on .tn { background: var(--green-ok-bg); color: var(--green-deep); }
+.draft { white-space: pre-wrap; font-family: ui-monospace, Consolas, "Courier New", monospace; font-size: 13px; line-height: 1.5; background: var(--card-soft); border-radius: 12px; padding: 14px 16px; max-height: 360px; overflow: auto; margin: 0; color: var(--ink); }
+/* A composed mail inside a sheet: short enough that the sheet's own buttons stay in view. */
+.draft.mailbody { max-height: 240px; }
+.copyline.msgline { align-items: center; }
+/* A composed mail's own boxes, each copied on its own. See ui/CopyMail.tsx. */
+.copyline { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+.copyline .f { flex: none; width: 58px; color: var(--muted); font-size: 12px; }
+.copyline .v { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.copyline .linkbtn { flex: none; }
+.ring { box-shadow: 0 0 0 3px var(--yellow-bg), 0 0 0 6px #C8920A !important; border-radius: 12px; transition: box-shadow .3s; }
+
+/* ---- sheets, toasts, busy ------------------------------------------------------------------- */
+.backdrop { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+/* A paper opened from inside a sheet goes over the sheet, not under it. Both
+   were `.backdrop` at z-index 50, so the later one lost on source order. */
+.backdrop.over { z-index: 55; }
+.sheet { background: var(--raised); color: var(--ink); border-radius: 16px; width: min(560px, 100%); max-height: min(86vh, 760px); overflow: auto; padding: 20px 24px; box-shadow: 0 30px 80px rgba(28,31,29,.25); animation: sheetIn .24s var(--ease); }
+.sheet.wide { width: min(760px, 100%); }
+.sheet .h1 { font-size: 20px; }
+.sheet .actions { display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap; justify-content: flex-end; }
+.toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 60; pointer-events: none; }
+.toast { background: var(--inverse); color: var(--on-inverse); border-radius: 999px; padding: 12px 20px; font-size: 14px; font-weight: 700; box-shadow: 0 10px 26px rgba(0,0,0,.2); animation: sheetIn .2s var(--ease); pointer-events: auto; max-width: 90vw; }
+.toast { display: flex; align-items: center; gap: 14px; }
+.toast .fix { flex: none; border: 1px solid color-mix(in srgb, currentColor 55%, transparent); background: transparent; color: inherit; font: inherit; font-size: 13.5px; font-weight: 700; border-radius: 999px; padding: 4px 13px; }
+.toast .fix:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+.toast.err { background: var(--bad-fill); color: #FFF; }
+.toast.ok { background: var(--cta); }
+.busy { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+
+.banner { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; font-size: 14px; font-weight: 700; }
+.banner.yellow { background: var(--yellow-bg); color: var(--yellow); }
+.banner.blue { background: var(--blue-bg); color: var(--blue); }
+.banner.red { background: var(--red-bg); color: var(--red); }
+.banner.green { background: var(--fill-green); color: var(--ok-ink); }
+
+/* ---- thread --------------------------------------------------------------------------------- */
+.msg { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
+.msg:last-child { border-bottom: 0; }
+.msg .body { min-width: 0; flex: 1; }
+.msg .meta { font-size: 13px; color: var(--muted); }
+.msg .text { font-size: 15px; margin-top: 4px; white-space: pre-wrap; }
+
+/* ---- numbers that are controls ---------------------------------------------------------------- */
+.kpis { display: flex; gap: 28px; flex-wrap: wrap; }
+.kpi { border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; }
+.kpi .k { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; }
+.kpi .v { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin-top: 4px; }
+.kpi .v.blue { color: var(--blue); } .kpi .v.green { color: var(--link); } .kpi .v.red { color: var(--red); }
+.cats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.cat { background: var(--card); border: 2px solid transparent; border-radius: 20px; padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 6px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.cat.on { border-color: var(--ink); box-shadow: var(--shadow-card); }
+.cat .t { font-size: 15px; font-weight: 700; }
+.cat .b { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+.cat .s { font-size: 12.5px; color: var(--ink-2); }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tile { background: var(--card); border: 0; border-radius: 22px; padding: 20px 22px 18px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 4px; box-shadow: var(--ring), var(--shadow-soft); transition: transform .16s var(--ease), box-shadow .16s var(--ease); }
+/* Only a tile you can press lifts under the pointer. The figure beside two that filtered was a
+   div wearing the same hover and a pointer, and pressing it did nothing (24-Sep-2026). */
+.tile:is(button, a):hover { transform: translateY(-2px); box-shadow: var(--ring), var(--shadow-lift); }
+div.tile { cursor: default; }
+.tile.on { box-shadow: inset 0 0 0 2px var(--cta), var(--shadow-lift); }
+.tile .tv { font-family: var(--font-display); font-size: 36px; font-weight: 600; letter-spacing: -0.01em; line-height: 1; }
+.tile.green .tv { color: var(--ok-ink); } .tile.blue .tv { color: var(--blue); } .tile.red .tv { color: var(--red); } .tile.yellow .tv { color: var(--yellow); }
+.tile .tl { font-size: 14px; color: var(--ink-2); margin-top: 6px; }
+.tile .ts { font-size: 12.5px; color: var(--muted); }
+/* A meter, not the top bar. This was `.bar` -- the same name the green chrome
+   gives its header -- and the two collided: the header inherited this rule's
+   `overflow: hidden` and clipped the search and notification panels to 56px. */
+.meter { height: 8px; border-radius: 999px; background: var(--rail); overflow: hidden; display: flex; }
+.meter i { display: block; height: 100%; }
+.track { height: 12px; border-radius: 999px; background: var(--rail); position: relative; overflow: visible; }
+.track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--track-from), var(--track-to)); max-width: 100%; }
+.track .mark { position: absolute; top: -6px; width: 3px; height: 24px; border-radius: 2px; background: var(--red); }
+.segbar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--rail); }
+.segbar i { display: block; height: 100%; }
+.segbar i.yellow { background: #E5A93B; } .segbar i.purple { background: #6E5BA8; } .segbar i.green { background: var(--ok); }
+.segbar i.grey { background: var(--deco); } .segbar i.red { background: var(--red); } .segbar i.orange { background: #D4713A; }
+.segbar i.blue { background: var(--blue); }
+.bigrow { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+.bigrow:hover { text-decoration: none; }
+.bigrow .t { font-weight: 700; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bigrow .s { font-size: 13px; color: var(--muted); display: block; }
+.bigrow .amt { font-size: 17px; font-weight: 700; margin-left: auto; flex: none; }
+.drow { display: grid; grid-template-columns: minmax(0, 1fr) 160px minmax(0, 220px) 28px; gap: 16px; align-items: center; width: 100%; padding: 16px 20px; border-bottom: 1px solid var(--line-soft); background: none; border-left: 0; border-right: 0; border-top: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.drow:last-child { border-bottom: 0; }
+.drow:hover { background: var(--row-hover); }
+.drow.on { background: var(--card-soft); }
+.drow .t { font-size: 17px; font-weight: 700; display: block; }
+.drow .s { font-size: 13px; color: var(--muted); display: block; }
+
+/* ---- responsive ----------------------------------------------------------------------------- */
+/* An itinerary needs room for two addresses and a line between them. Narrower
+   than this it is one column, the rule turns into a short stub on the left, and
+   the ends read top to bottom -- which is still from and to, in order. */
+@media (max-width: 760px) {
+  .trip { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
+  .trip > .tend > .tlbl,
+  .trip > .tend.to > .tlbl,
+  .trip > .tleg > .tbadge,
+  .trip > .tleg > .trule,
+  .trip > .tleg > .tmid {
+    grid-column: 1; grid-row: auto; justify-self: start; text-align: left;
+  }
+  /* These two stretch rather than shrink to their content: a grid item sized
+     to what is in it has nothing for `max-width: 100%` to clamp against, and a
+     fifty-seven-character consignee name ran straight out of the card. */
+  .trip > .tend > .tcity,
+  .trip > .tend.to > .tcity,
+  .trip > .tend > .trest,
+  .trip > .tend.to > .trest {
+    grid-column: 1; grid-row: auto; justify-self: stretch; text-align: left;
+  }
+  .tend.to .tunder { justify-content: flex-start; }
+  .trule { max-width: 190px; }
+  .tmid { text-align: left; }
+}
+@media (max-width: 899px) {
+  .split, .split.narrow { grid-template-columns: minmax(0, 1fr); }
+  .buckets, .buckets.four, .buckets.five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiles, .tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* The one thing a row says is its chip, so it stays and moves under the title.
+     (AFE hides it at this width; in DIMS it is the point of the row.) */
+  .lrow { grid-template-columns: 44px minmax(0, 1fr) 110px 28px; }
+  /* Whatever the row put in its progress slot -- a bar, a pair of clocks --
+     goes at this width, so the title and the chip get the screen. Both clocks
+     are still shown together wherever they are shown at all. */
+  .lrow .progcol { display: none; }
+  .lrow .tagcol { grid-column: 2; grid-row: 2; }
+  .flag { grid-template-columns: 34px minmax(0, 1fr); }
+  .flag .acts { grid-column: 2; justify-content: flex-start; }
+  .korow { grid-template-columns: minmax(0, 1fr) 84px; }
+  .korow .fv { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .drow { grid-template-columns: minmax(0, 1fr) 28px; }
+  .drow .stack, .drow .tagcol { display: none; }
+}
+@media (max-width: 480px) {
+  /* A consequence is the point of the chip — on a phone it wraps rather than truncating. */
+  .reveal { align-items: flex-start; border-radius: 20px; }
+  .reveal .txt { white-space: normal; overflow: visible; line-height: 1.35; }
+  .reveal .av { margin-top: 1px; }
+  .wrap { padding: 22px 16px 120px; }
+  .q { font-size: 28px; } .h1 { font-size: 24px; }
+  .big { height: 44px; font-size: 16px; }
+  .input { height: 44px; font-size: 16px; }
+  .buckets, .buckets.four, .buckets.five, .cats, .tiles, .tiles.four { grid-template-columns: minmax(0, 1fr); }
+  .bucket { min-height: 0; }
+  .foot { position: sticky; bottom: 0; margin: 24px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent, var(--page) 30%); flex-wrap: wrap; z-index: 5; }
+  .foot .cta { flex: 1 1 auto; }
+  .foot .kbd { display: none; }
+  .seg .lab { display: none; }
+  /* A phone row is a stack: where it is, what it is, the one thing it needs,
+     then its number. The title takes the width -- it used to land in a 90px
+     column behind the lead token and truncate to six characters. */
+  /*
+   * One column, and every part of the row placed into it by name.
+   *
+   * It used to keep a 34px lead column and hide the place token with
+   * `display: none`, which takes the token out of grid auto-placement — so the
+   * title, the only child without a placement of its own, dropped into the
+   * 34px column and rendered as "R…". The chips and the amount were fine
+   * because they were placed explicitly; the title was not, because until now
+   * it had no class to place it by.
+   *
+   * Hiding a grid child is therefore never enough on its own: whatever it was
+   * holding a place for has to be told where to go.
+   */
+  /* The number is a reference, read last and quietly. (The place glyph goes too -- see
+     chrome.css, which owns `.token`.) */
+  .lrow { grid-template-columns: minmax(0, 1fr); gap: 10px 12px; padding: 16px; }
+  .lrow .av, .lrow .chev { display: none; }
+  .lrow .reach { grid-column: 1 / -1; }
+  .lrow .namecol { grid-column: 1; grid-row: 1; }
+  .lrow .tagcol { grid-column: 1; grid-row: 2; }
+  .lrow .amt { grid-column: 1; grid-row: 3; font-size: 12.5px; color: var(--ink-3); text-align: left; }
+  .kpis { gap: 18px; } .kpi .v { font-size: 26px; }
+  .tile .tv { font-size: 28px; }
+  .sheet { border-radius: 22px 22px 0 0; align-self: flex-end; max-height: 90vh; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); }
+  .backdrop { padding: 0; align-items: flex-end; }
+  .rail { gap: 14px; } .link { display: none; } .node { width: 45%; }
+  .cta { padding: 0 20px; font-size: 16px; }
+}
+
+/* An onward booking waiting on a case: said where the next act is, with its two ways out. */
+.onward-waiting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 14px; border: 1px solid var(--edge-blue); border-radius: var(--r-md); background: var(--blue-bg); color: var(--blue); font-size: 13.5px; font-weight: 600; }
+.onward-waiting .acts { display: inline-flex; gap: 8px; }
+
+/* The docket's facts, read-only under the message: a label and its lines, at reading size,
+   the way the mail's own table will look; and a paper beside its Open. */
+.facts .korow { display: block; padding: 8px 14px; }
+.facts .korow .fv { grid-template-columns: 128px minmax(0, 1fr); align-items: start; }
+.facts .korow .f { font-size: 12px; font-weight: 700; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; padding-top: 1px; }
+.facts .korow .v { font-size: 13.5px; font-weight: 400; }
+.facts .v .line { display: block; }
+.envrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.envrow .linkbtn { flex: none; white-space: nowrap; }
+
+/* ---- the wizard, in Sample Ordering's shapes -------------------------------------------------- */
+/* A purpose is a card to press: its name, and its allowance under it -- the heaviest thing on
+   the step. Chosen is the green edge and tint, like every choice. */
+.purpose-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.purpose-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--card); color: var(--ink); text-align: left; font: inherit; cursor: pointer; transition: border-color .12s ease, background .12s ease; }
+.purpose-card:hover { border-color: var(--green); }
+.purpose-card[aria-pressed="true"] { border-color: var(--green); background: var(--green-ok-bg); color: var(--green-deep); box-shadow: inset 0 0 0 1px var(--green); }
+.purpose-card .pc-name { font-size: 14px; font-weight: 700; }
+.purpose-card .pc-meta { font-size: 12px; color: var(--ink-2); }
+.purpose-card[aria-pressed="true"] .pc-meta { color: var(--green-deep); }
+/* Segmented: a chosen answer is tinted, not inked black. */
+.tog button.on { background: var(--green-ok-bg); color: var(--green-deep); box-shadow: inset 0 0 0 1px var(--green); }
+/* What a purpose commits you to, in rows that never move: the same three, in the same order,
+   whatever is chosen -- they used to be chips that shuffled as the route came back. */
+.commits .korow .v.quiet { color: var(--muted); }
+.commits .chain { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.commits .chain svg { color: var(--deco); flex: none; }
+/* A chosen product is a row, not a chip: what it is, where it comes from, what it moves at. */
+.chosen-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; width: 100%; }
+.chosen-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); }
+.chosen-row .cr-name { font-size: 13.5px; font-weight: 700; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chosen-row .cr-facts { grid-column: 1; font-size: 12px; color: var(--ink-3); min-width: 0; }
+.chosen-row .linkbtn { grid-column: 2; grid-row: 1 / span 3; }
+/* Which unit: the others standing at the same place, a choice away (29-Sep). */
+.chosen-row .cr-unit { grid-column: 1; justify-self: start; width: auto; max-width: 100%; height: 30px; margin-top: 4px; font-size: 12.5px; }
+/* The Papers step in two groups: what the booking cannot go without, then what helps. */
+.papers-group + .papers-group { margin-top: 20px; }
+.drop .nm .req { color: var(--bad); margin-left: 3px; }
+
+/* ---- grids: a landing page's list, as Sample Ordering draws one -------------------------------- */
+/* Search, filters, a count and the density on one line; then a card whose head stays put and
+   whose rows are links. The columns are the preset's (`.dgrid.<name>`), never a prop. The grid
+   is its own container, so it turns into cards by the room it has, not by the window: a laptop
+   at 1024 with the rail open has less room than a phone turned sideways. */
+.dgrid { margin-top: 18px; container: dgrid / inline-size; }
+.dgrid-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.dgrid-tools .search { flex: 1 1 220px; max-width: 420px; min-width: 200px; width: auto; }
+.dgrid-tools select.input { width: auto; max-width: 240px; padding-right: 30px; }
+.dgrid-tools .spacer { flex: 1 1 0; }
+.dgrid-tools .count { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+/* How the List view is ordered, said rather than offered: it is not a control. */
+.dgrid-tools .order-note { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.dgrid-tools .order-note::after { content: '·'; margin-left: 8px; }
+.dgrid-box { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.dgrid .gh, .dgrid .grow { display: grid; grid-template-columns: var(--gcols); gap: 12px; align-items: center; }
+.dgrid .gh { position: sticky; top: 56px; z-index: 3; padding: 8px 16px; background: var(--card-soft); border-bottom: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0; font-size: 12px; font-weight: 700; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+.dgrid .grow { padding: 13px 18px; border-left: 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+.dgrid .grow:last-child { border-bottom: 0; border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.dgrid.dense .grow { padding-top: 7px; padding-bottom: 7px; }
+/* A record with nothing behind it -- a decision taken -- is a row, not a link. */
+.dgrid .grow.still:hover { background: none; }
+.dgrid .gc .chips { gap: 4px; }
+.dgrid .gc { min-width: 0; }
+/* A head says its name on one line; a long one is cut rather than wrapped under itself. */
+.dgrid .gh .gc { display: flex; white-space: nowrap; }
+.dgrid .gh .sorth { min-width: 0; max-width: 100%; }
+.dgrid .gh .gl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dgrid .gh .gc.end { justify-content: flex-end; }
+.dgrid .gc.end { text-align: right; }
+.dgrid .gc .gmain { display: block; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dgrid .gc .sub { display: block; font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dgrid .gc .ref { font-family: var(--font-mono); font-weight: 600; font-size: 12.5px; color: var(--ink); }
+.dgrid .gc .when { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.dgrid-empty { padding: 28px 16px; text-align: center; color: var(--muted); font-size: 13.5px; }
+/* ---- the approval matrix, as Sample Ordering draws its own (screens/admin/ApprovalMatrix.tsx) */
+.mx-source { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; }
+.mx-source-text { flex: 1 1 360px; min-width: 0; }
+.mx-source-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.mx-levels { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 0; }
+.mx-req { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+/* A name that opens that person's lanes: Sample Ordering's dotted "linkish" button. */
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; min-width: 0; max-width: 100%; }
+.linkish .pc-name { text-decoration: underline dotted; text-underline-offset: 2px; }
+.linkish:hover .pc-name { color: var(--green-deep); }
+.mx-pick { grid-template-columns: minmax(0, 1fr); }
+.mx-lane { margin-top: 12px; }
+.mx-lane .list-head { padding: 12px 16px 0; }
+.mx-lane-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; }
+.mx-level .lbl { display: block; font-size: 12px; font-weight: 700; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+
+/* The List view: the landing's own rows in one card, as RowList drew them. */
+.dgrid-list { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.dgrid-list > .lrow:last-child, .dgrid-list > div:last-child > .lrow { border-bottom: 0; }
+/* The foot of a long list: how much is drawn, and the next fifty. */
+.dgrid-more { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px 0 4px; }
+/* Tiles over a list are its status filter, so they sit with it rather than a section away. */
+.dgrid-tiles .buckets { margin-top: 18px; }
+/* The presets: which columns, at which widths. The next act grows with the room, because it is
+   the column somebody acts on; the rest share what is left. */
+/* The desk's two request tables are one table (28-Sep): Active requests (`deskhome`) and All
+   requests (`allreq`), column for column -- reference, customer, requestor, status, next step,
+   updated. The status column holds the longest stage word; the next step holds the desk's verb. */
+.dgrid.deskhome, .dgrid.allreq { --gcols: minmax(150px, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(190px, 230px) minmax(200px, 1.2fr) 84px; }
+.dgrid.cases { --gcols: minmax(140px, 1fr) minmax(0, 1.1fr) minmax(0, .9fr) 150px minmax(200px, 1.1fr) 330px; }
+.dgrid.approvals { --gcols: minmax(160px, 1.2fr) minmax(0, 1.1fr) minmax(0, 1fr) 140px minmax(0, 1.1fr) 120px; }
+/* Group, sub group and zone are short codes; the five people share what is left. */
+.dgrid.whereabouts { --gcols: minmax(0, 1.3fr) minmax(0, 1.1fr) 130px 80px 140px minmax(0, .8fr); }
+.map-list .dgrid { margin-top: 0; }
+.dgrid.stages { --gcols: minmax(0, 1.4fr) minmax(0, 1fr) 100px 110px minmax(0, 1fr); }
+.dgrid.waiting { --gcols: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 100px; }
+.dgrid.units { --gcols: minmax(0, 1.5fr) minmax(0, 1fr) 80px 90px; }
+.dgrid.chase { --gcols: minmax(0, 1.3fr) minmax(0, 1.1fr) 150px minmax(0, 1.2fr) 330px 90px; }
+.dgrid.matrix { --gcols: 64px 96px 72px minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+/* Too narrow for a table: every row a card -- which thing and its state on one line, what it is
+   and where it goes under that, the small facts on one line, and the next act last. */
+@container dgrid (max-width: 799px) {
+  .dgrid .gh { display: none; }
+  .dgrid .grow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 12px 14px; }
+  /* Two line breaks, drawn by the row itself: after the first line, and before the small facts.
+     Between them the cells sit side by side while there is room and stack when there is not. */
+  .dgrid .grow::after, .dgrid .grow::before { content: ""; flex-basis: 100%; height: 0; }
+  .dgrid .grow::after { order: 3; }
+  .dgrid .grow::before { order: 5; }
+  .dgrid .grow .gc { flex: 1 1 240px; order: 4; }
+  .dgrid .grow .gc:first-child { flex: 1 1 0; order: 1; }
+  .dgrid .grow .g-status { flex: 0 0 auto; order: 2; }
+  .dgrid .grow .gc.minor { flex: 0 1 auto; order: 6; font-size: 12px; color: var(--ink-3); }
+  .dgrid .grow .gc.minor ~ .gc.minor { margin-left: -8px; }
+  .dgrid .grow .gc.minor ~ .gc.minor::before, .dgrid .grow .gc.minor .sub::before { content: "\00B7"; margin: 0 8px 0 0; color: var(--muted); }
+  .dgrid .grow .gc.minor .gmain, .dgrid .grow .gc.minor .sub { display: inline; font: inherit; color: inherit; }
+  .dgrid .grow .gc.minor .sub::before { margin-left: 8px; }
+  .dgrid .grow .g-next { flex-basis: 100%; order: 7; margin-top: 4px; }
+  .dgrid .gc.end { text-align: left; }
+  .dgrid-tools .tog { display: none; }
+}
+/* A list narrower than its row -- a laptop window with the rail open -- puts the chip under the
+   title, as a phone does. The fixed columns took all of it and left the title 32px. A phone's
+   own rules (max-width: 899px above) keep anything narrower: an `auto` aside there took the
+   approver's title down to 38px. */
+@container dgrid (min-width: 561px) and (max-width: 860px) {
+  .dgrid-list .lrow { grid-template-columns: 38px minmax(0, 1fr) auto 22px; }
+  .dgrid-list .lrow .progcol { display: none; }
+  .dgrid-list .lrow .tagcol { grid-column: 2 / 4; grid-row: 2; }
+}
+@container dgrid (max-width: 560px) {
+  .dgrid-tools .search { max-width: none; flex-basis: 100%; }
+  .dgrid-tools select.input { flex: 1 1 calc(50% - 8px); min-width: 0; max-width: none; }
+}
+
+/* ---- the case page: the journey, stacked, and two panes under it ----------------------------- */
+.head-unit { font-size: 19px; }
+.head-clocks { width: 340px; max-width: 100%; }
+.journey .journey-leg + .journey-leg { border-top: 1px solid var(--line); }
+.journey .jl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 16px 20px 0; }
+.journey .jl-title { font-size: 14px; font-weight: 700; color: var(--ink); text-decoration: none; }
+.journey .jl-title:hover { text-decoration: underline; }
+.journey .jl-stops { padding: 0 20px 12px; }
+.journey .jl-foot { padding: 4px 20px 14px; }
+/* One column: Now as cards side by side, which on a finished case is one short card, then the
+   record in tabs. Two panes put a short left column beside a long right one. */
+.case-now, .case-record { margin-top: 22px; }
+.now-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.now-grid > .card { margin-top: 0; }
+.now-grid > .now-next { grid-column: span 2; }
+@media (max-width: 900px) { .now-grid > .now-next { grid-column: auto; } }
+.pane-title { margin: 0 0 8px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.history { list-style: none; margin: 0; padding: 4px 20px 12px; }
+.history li { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 2px 12px; padding: 7px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+.history li:last-child { border-bottom: 0; }
+.history .h-when { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.history .h-what { color: var(--ink); min-width: 0; }
+.history .h-who { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+@media (max-width: 1100px) {
+  .now-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .history li { grid-template-columns: minmax(0, 1fr); }
+  .head-clocks { width: 100%; }
+}
+
+/* ============================================================================================
+   THE JOURNEY (28-Sep-2026, the canvas after Jorja's 25-Sep review): the status pill, the next
+   step, the stepper, the six dots, the trip box, the three clocks and the tiles over a list.
+   `ui/Journey.tsx` and `ui/JobTiles.tsx` draw them; `domain/stage.ts` says the words.
+   Colour means one thing: yellow a next step for the reader, blue a wait inside its allowance,
+   red a wait too long or a date passed, grey nothing to do, green done. A place is never
+   coloured.
+   ============================================================================================ */
+
+/* The row's lead: where it is, in grey. */
+.placetile { width: 38px; height: 38px; border-radius: 10px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--card-soft); color: var(--ink-3); }
+
+/* The next step on a row: the desk's verb in the button's colour, or the wait in its tone. */
+.nextstep { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.nextstep .ns-act { display: inline-flex; align-self: flex-start; align-items: center; height: 30px; padding: 0 12px; border-radius: var(--r-sm); background: var(--cta); color: #FFF; font-size: 12.5px; font-weight: 700; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+/* Up to two lines: a wait names a person, and "Waiting on Beauden Ganga Kerlin · 3 days" cut at
+   the name said nothing. */
+.nextstep .ns-wait { font-size: 12.5px; font-weight: 600; line-height: 1.35; color: var(--blue); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.nextstep .ns-wait.t-r { color: var(--red); }
+.nextstep .ns-wait.t-y { color: var(--yellow); }
+.nextstep .ns-wait.t-g { color: var(--ink-2); }
+.nextstep .ns-note { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.whenline { font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
+.whenline.t-r { color: var(--red); font-weight: 600; }
+.whenline.t-y { color: var(--yellow); font-weight: 600; }
+
+/* A state's detail line, under its pill. */
+.stagecell { display: flex; flex-direction: column; gap: 4px; min-width: 0; align-items: flex-start; }
+.stagecell .sc-detail { font-size: 12px; color: var(--ink-3); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shipcell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.shipcell .sh-what { font-size: 14px; font-weight: 600; letter-spacing: -0.003em; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shipcell .sh-line { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-3); min-width: 0; overflow: hidden; white-space: nowrap; }
+.shipcell .sh-line .sh-cust { color: var(--ink-2); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.shipcell .sh-line .sh-sep { color: var(--deco); }
+.shipcell .sh-line .sh-ref { font-family: var(--font-mono); font-size: 12px; }
+.chev { color: var(--ink-3); display: inline-flex; }
+
+/* ---- the stepper ----------------------------------------------------------------------------- */
+.jsteps-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.jsteps { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-start; min-width: 640px; }
+.jstop { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.jstop .jline { width: 100%; display: flex; align-items: center; }
+.jstop .js-left, .jstop .js-right { flex: 1; height: 3px; background: var(--line); }
+.jstop.first .js-left, .jstop.last .js-right { background: transparent; }
+.jstop.after-done .js-left, .jstop.s-done .js-right { background: var(--dot-green); }
+.jstop.last.s-done .js-right { background: transparent; }
+.jstop .jdot { width: 26px; height: 26px; border-radius: var(--r-pill); flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--card); color: var(--deco); box-shadow: inset 0 0 0 2px var(--line-strong); }
+.jstop .jpip { width: 4px; height: 4px; border-radius: var(--r-pill); background: currentColor; }
+.jstop.s-done .jdot { background: var(--dot-green); color: #FFF; box-shadow: none; }
+.jstop.s-current .jdot { background: var(--dot-blue); color: #FFF; box-shadow: none; }
+.jstop.s-late .jdot { background: var(--dot-red); color: #FFF; box-shadow: none; }
+.jstop .jlabel { font-size: 12.5px; font-weight: 600; color: var(--ink-3); line-height: 1.25; text-align: center; padding: 0 4px; }
+.jstop.s-done .jlabel { color: var(--ink); }
+.jstop.s-current .jlabel { color: var(--blue); font-weight: 700; }
+.jstop.s-late .jlabel { color: var(--red); font-weight: 700; }
+.jstop .jnote { font-size: 11.5px; color: var(--muted); line-height: 1.3; text-align: center; max-width: 100%; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: -6px; }
+.jstop.s-current .jnote { color: var(--blue); }
+.jstop.s-late .jnote { color: var(--red); }
+
+/* ---- six dots on a row --------------------------------------------------------------------- */
+.jdots { display: flex; align-items: center; width: 100%; min-width: 120px; }
+.jdots .jd { flex: 1 1 0; display: flex; align-items: center; min-width: 0; }
+.jdots .jd:last-child { flex: 0 0 auto; }
+.jdots .jd-dot { width: 10px; height: 10px; border-radius: var(--r-pill); flex: none; background: var(--card); box-shadow: inset 0 0 0 2px var(--line-strong); }
+.jdots .jd-line { flex: 1; height: 2px; background: var(--line); }
+.jdots .jd.done .jd-dot { background: var(--dot-green); box-shadow: none; }
+.jdots .jd.done .jd-line { background: var(--dot-green); }
+.jdots .jd.now .jd-dot { box-shadow: none; background: var(--dot-grey); }
+.jdots .jd.now.t-y .jd-dot { background: var(--dot-yellow); }
+.jdots .jd.now.t-b .jd-dot { background: var(--dot-blue); }
+.jdots .jd.now.t-r .jd-dot { background: var(--dot-red); }
+.jdots .jd.now.t-k .jd-dot { background: var(--dot-green); }
+
+/* ---- the trip box -------------------------------------------------------------------------- */
+.tripbox { display: grid; grid-template-columns: minmax(0, 1fr) 90px minmax(0, 1fr); gap: 10px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--card-soft); }
+.tripbox .tb-end { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tripbox .tb-end.to { align-items: flex-end; text-align: right; }
+.tripbox .tb-line { font-size: 11.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.tripbox .tb-mid { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.tripbox .tb-how { font-size: 11px; color: var(--muted); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tripbox .tb-rule { width: 100%; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--navy-700), var(--navy-400)); }
+
+/* ---- three clocks ---------------------------------------------------------------------------- */
+.cbar { display: block; width: 100%; height: 6px; }
+.clocktable .cbar { height: 10px; }
+.cbar .cbar-track { fill: var(--neutral-soft); }
+.cbar .cbar-fill { fill: var(--navy-400); }
+.cbar.binds .cbar-fill { fill: var(--dot-yellow); }
+.cbar.binds.over .cbar-fill { fill: var(--dot-red); }
+.cbar.gst .cbar-fill { fill: var(--navy-800); }
+/* A stopped clock: green inside what it measured, red past it. */
+.cbar.done .cbar-fill { fill: var(--dot-green); }
+.cbar.late .cbar-fill { fill: var(--dot-red); }
+.clocktable { display: flex; flex-direction: column; gap: 14px; }
+.clocktable .ct-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.clocktable .ct-title { margin: 0; font-size: 15px; font-weight: 700; }
+.clocktable .ct-note { font-size: 12px; color: var(--muted); }
+.clocktable .ct-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 190px; gap: 14px; align-items: center; }
+.clocktable .ct-name, .clocktable .ct-left { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.clocktable .ct-name b, .clocktable .ct-left b { font-size: 13px; font-weight: 700; color: var(--ink); }
+.clocktable .ct-name span, .clocktable .ct-left span { font-size: 11.5px; color: var(--muted); }
+.clocktable .ct-left { text-align: right; }
+.clocktable .ct-row.binds .ct-name b, .clocktable .ct-row.binds .ct-left b { color: var(--yellow); }
+.clocktable .ct-row.over .ct-name b, .clocktable .ct-row.over .ct-left b { color: var(--red); }
+.clocktable .ct-row.within .ct-left b { color: var(--ok-ink); }
+.clocktable .ct-bar { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.clocktable .ct-ends { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--muted); }
+/* A phone has no room for three columns: the name and what is left share a line, the bar goes under both. */
+@media (max-width: 720px) {
+  .clocktable .ct-row { grid-template-columns: minmax(0, 1fr) minmax(0, auto); row-gap: 6px; }
+  .clocktable .ct-bar { grid-column: 1 / -1; grid-row: 2; }
+}
+.clockmini { display: flex; flex-direction: column; gap: 3px; min-width: 0; width: 100%; }
+.clockmini .cm-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 62px; gap: 6px; align-items: center; }
+.clockmini .cm-name { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.clockmini .cm-end { font-size: 10.5px; color: var(--muted); white-space: nowrap; text-align: right; overflow: hidden; text-overflow: ellipsis; }
+.clockmini .cm-row.binds .cm-end, .clockmini .cm-row.binds .cm-name { color: var(--yellow); font-weight: 600; }
+.clockmini .cm-row.over .cm-end, .clockmini .cm-row.over .cm-name { color: var(--red); font-weight: 600; }
+.clockmini .cm-row.within .cm-end { color: var(--ok-ink); font-weight: 600; }
+
+/* ---- tiles over a list --------------------------------------------------------------------- */
+.jobtiles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-top: 14px; container: jobtiles / inline-size; }
+.jobtiles.n6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.jobtiles.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.jobtiles.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.jobtile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px 12px; border: 0; border-radius: 20px; background: var(--card); color: var(--ink); text-align: left; font-family: inherit; min-height: 96px; min-width: 0; box-shadow: inset 0 0 0 1px var(--line), var(--shadow-soft); transition: box-shadow .12s ease; }
+.jobtile:hover { box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-soft); }
+.jobtile.on, .jobtile.on:hover { box-shadow: inset 0 0 0 2px var(--cta), var(--shadow-soft); }
+.jobtile .jt-n { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.jobtile .jt-count { font-size: 30px; font-weight: 600; letter-spacing: -0.01em; line-height: 1; color: var(--ink-2); }
+.jobtile .jt-count.yellow { color: var(--yellow); }
+.jobtile .jt-count.red { color: var(--red); }
+.jobtile .jt-count.blue { color: var(--blue); }
+.jobtile .jt-count.green { color: var(--ok-ink); }
+.jobtile .jt-unit { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jobtile .jt-label { font-size: 13.5px; font-weight: 700; }
+.jobtile .jt-sentence { font-size: 12px; color: var(--muted); line-height: 1.35; }
+@media (max-width: 1279px) { .jobtiles, .jobtiles.n6, .jobtiles.n5 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 899px) { .jobtiles, .jobtiles.n6, .jobtiles.n5, .jobtiles.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .jobtile { min-height: 84px; padding: 12px 14px 10px; border-radius: 16px; } .jobtile .jt-count { font-size: 26px; } }
+
+/* The line above the tiles: today, each clause a link to its tab. */
+.todaystrip { margin: 14px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font-size: 13.5px; color: var(--ink-2); }
+.todaystrip .ts-head { font-weight: 700; color: var(--ink); }
+.todaystrip .ts-sep { color: var(--deco); }
+.todaystrip .ts-go { border: 0; background: none; padding: 0; color: var(--link); font-weight: 600; font-size: 13.5px; font-family: inherit; }
+.todaystrip .ts-go:hover { text-decoration: underline; }
+.todaystrip .ts-go.red { color: var(--red); }
+.todaystrip .ts-quiet { color: var(--muted); }
+
+/* The desk's two request lists' List view (28-Sep): the stage pill and the next step each get room
+   to say themselves, the same on Active requests and All requests. */
+.dgrid.deskhome .dgrid-list .lrow, .dgrid.allreq .dgrid-list .lrow { --cols: 38px minmax(0, 1fr) 118px minmax(0, 220px) minmax(0, 190px) 22px; }
+.dgrid.matrix .dgrid-list .lrow { --cols: 38px minmax(0, .8fr) 72px minmax(0, 1.6fr) 0 22px; }
+/* Inventory (29-Sep): unit, category, where it is, case, clocks, its act. It was `units`, the name
+   Bottlenecks' list already had, so this rule silently overrode that one's columns. */
+.dgrid.register { --gcols: minmax(0, 1.4fr) 110px minmax(150px, 1fr) minmax(110px, .7fr) minmax(170px, 1fr) 150px; }
+.dgrid.caselist .dgrid-list .lrow { --cols: 38px minmax(0, 1fr) 128px minmax(0, 220px) minmax(0, 190px) 22px; }
+.lrow .nextmini { display: block; font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
+.lrow .nextmini.act { color: var(--ink); font-weight: 600; }
+.lrow .nextmini.t-r { color: var(--red); }
+/* The List view's sort: one select for what, one button for which way round. */
+.dgrid-tools .sortby { display: inline-flex; align-items: center; gap: 6px; }
+.dgrid-tools .sortdir svg { transition: transform .15s ease; }
+.dgrid-tools .sortdir.up svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .dgrid-tools .sortdir svg { transition: none; } }
+/* A requester's two request tables are one table (29-Sep): their home (`homeorders`) and All
+   your requests (`mineall`), column for column -- reference, instrument, customer, status, next
+   step, updated -- and the order cards are the List view of both, drawn as cards, not rows. */
+.dgrid.homeorders, .dgrid.mineall { --gcols: minmax(130px, .8fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(190px, 230px) minmax(190px, 1.1fr) 84px; }
+.dgrid.homeorders .dgrid-list, .dgrid.mineall .dgrid-list { display: flex; flex-direction: column; gap: 12px; background: none; border: 0; box-shadow: none; padding: 0; overflow: visible; border-radius: 0; }
+
+/* Cases, the record (28-Sep): the case, the instrument and customer, the journey, every challan,
+   the three clocks, the papers. The row's link is stretched over it from the Case cell, so the
+   papers button can sit in the row without being a control inside a link. */
+.dgrid.caselist { --gcols: 124px minmax(0, 1fr) minmax(170px, 220px) 128px minmax(200px, 250px) 84px; }
+.dgrid .grow.stretched { position: relative; }
+.dgrid .grow.stretched:hover { background: var(--row-hover); }
+.dgrid .grow.stretched a.stretch { color: inherit; text-decoration: none; font-weight: inherit; }
+.dgrid .grow.stretched a.stretch::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.dgrid .grow.stretched a.stretch:focus-visible { outline: none; }
+.dgrid .grow.stretched:focus-within { box-shadow: inset 0 0 0 2px var(--cta); }
+.dgrid .grow.stretched .lift { position: relative; z-index: 1; }
+.caseref { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.caseref .cr-ref { font-family: var(--font-mono); font-size: 12px; color: var(--ink); font-weight: 600; }
+.caseref .cr-purpose { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.challanlist { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.challanlist .cl { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.challanlist .cl.pending { color: var(--muted); }
+.paperdl { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 4px 0; color: var(--link); font-family: inherit; font-size: 12.5px; font-weight: 600; }
+.paperdl:hover { text-decoration: underline; }
+.paperdl:disabled { color: var(--muted); }
+.grid-acts { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+@container dgrid (max-width: 799px) {
+  .dgrid.caselist .grow .g-what { order: 1; flex: 1 1 100%; }
+  .dgrid.caselist .grow .g-status { order: 2; flex: 1 1 200px; }
+  .dgrid.caselist .grow .g-ref { order: 4; flex: 0 1 auto; }
+  .dgrid.caselist .grow .g-challans { order: 4; flex: 0 1 auto; }
+  .dgrid.caselist .grow .g-clocks { order: 6; flex: 1 1 100%; }
+  .dgrid.caselist .grow .g-papers { order: 7; flex: 0 0 auto; }
+  .dgrid.caselist .grow::after, .dgrid.caselist .grow::before { display: none; }
+}
+
+/* ---- a journey's page: the head every movement, case and booking opens on (28-Sep) ---------- */
+.crumbs { display: flex; align-items: center; gap: 10px; font-size: 13px; margin-bottom: 12px; color: var(--deco); }
+.crumbs a { color: var(--link); font-weight: 500; }
+.jhead { padding: 20px 24px 18px; display: flex; flex-direction: column; gap: 16px; }
+.jhead .jh-top { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.jhead .jh-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.jhead .jh-title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.jhead .jh-title .h1 { overflow-wrap: anywhere; }
+.jhead .jh-ref { font-family: var(--font-mono); font-size: 13.5px; color: var(--ink-2); }
+.jhead .jh-title a { font-size: 13px; font-weight: 600; }
+.jhead .jh-line { font-size: 13.5px; color: var(--ink-2); }
+.jhead .jh-state { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.jhead .jh-next { font-size: 13.5px; font-weight: 700; color: var(--ink-2); }
+.jhead .jh-next.t-y { color: var(--yellow); }
+.jhead .jh-next.t-b { color: var(--blue); }
+.jhead .jh-next.t-r { color: var(--red); }
+.jhead .jh-next.t-k { color: var(--ok-ink); }
+.jhead .jh-sep { color: var(--deco); }
+.jhead .jh-when { font-size: 13px; color: var(--muted); }
+.jhead .jh-acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.jhead .jh-journey { border-top: 1px solid var(--line-soft); padding-top: 14px; }
+@media (max-width: 1099px) { .jhead .jh-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .jhead { padding: 16px; } }
+
+.case-two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.case-two > .card + .card { margin-top: 0; }
+@media (max-width: 1099px) { .case-two { grid-template-columns: minmax(0, 1fr); } }
+.told { display: flex; flex-direction: column; gap: 12px; }
+.toldlist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: var(--ink-2); }
+.toldlist li { display: flex; justify-content: space-between; gap: 8px; }
+.toldlist li.sent { color: var(--ink); }
+.toldlist .tl-when { color: var(--muted); white-space: nowrap; }
+
+.movetable { overflow: hidden; }
+.movetable .mt-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.movetable .mt-row { display: grid; grid-template-columns: 150px 130px minmax(0, 1fr) 200px 200px 110px; gap: 14px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+.movetable .mt-row.mt-h { padding-top: 9px; padding-bottom: 9px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.movetable .mt-row.ghost { background: var(--card-soft); color: var(--ink-3); }
+.movetable .mt-leg { font-weight: 600; }
+.movetable .mt-route { color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
+.movetable .mt-route .from { color: var(--pin-from); }
+.movetable .mt-route .to { color: var(--pin-to); }
+.movetable .mt-acts { display: flex; gap: 12px; justify-content: flex-end; align-items: center; font-size: 12.5px; }
+.movetable .mt-stops { padding: 4px 20px 14px; border-bottom: 1px solid var(--line-soft); background: var(--card-soft); }
+.movetable .mt-foot { padding: 12px 20px; }
+@media (max-width: 1099px) {
+  .movetable .mt-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .movetable .mt-row.mt-h { display: none; }
+  .movetable .mt-row > :nth-child(3), .movetable .mt-row > :nth-child(5) { grid-column: 1 / -1; }
+}
+.case-record .rec-tabs { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.case-record .rec-tabs .tabs { border-bottom: 0; margin: 0; }
+.case-record .history { padding: 6px 20px 10px; }
+.onward-waiting { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.onward-waiting .acts { display: flex; gap: 8px; }
+.case-record .rec-tabs .tabs { overflow: visible; }
+
+/* ---- the movement page: the worksheet, the papers, the aside (28-Sep) -------------------- */
+.move-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.move-main, .move-aside { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.move-main > .card + .card, .move-aside > .card + .card { margin-top: 0; }
+@media (max-width: 1099px) { .move-grid { grid-template-columns: minmax(0, 1fr); } }
+.worksheet { overflow: hidden; }
+.ws-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.ws-title { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.ws-title.sm { font-size: 15px; letter-spacing: 0; }
+.ws-sub { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.ws-progress { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.ws-links { display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.wline { display: grid; grid-template-columns: 24px 128px minmax(0, 1fr) 230px 170px; gap: 14px; align-items: center; padding: 13px 20px; border-bottom: 1px solid var(--line-soft); min-height: 62px; }
+.wline.t-y:not(.done) { background: var(--paper-missing); }
+.wline .wl-dot { width: 24px; height: 24px; padding: 0; justify-content: center; border-radius: var(--r-pill); gap: 0; }
+.wline .wl-label { font-size: 13.5px; font-weight: 700; }
+.wline .wl-facts { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; min-width: 0; font-size: 13px; color: var(--ink-2); }
+.wline .wl-fact + .wl-fact::before { content: "·"; margin-right: 8px; color: var(--deco); }
+.wline .wl-facts .input { height: 34px; width: auto; min-width: 130px; max-width: 190px; font-family: var(--font-mono); font-size: 13px; }
+.wline .wl-facts .chips { gap: 4px; }
+.wline .wl-state { font-size: 12.5px; font-weight: 600; line-height: 1.35; color: var(--ink-3); }
+.wline.t-y .wl-state { color: var(--yellow); }
+.wline.t-b .wl-state { color: var(--blue); }
+.wline.t-r .wl-state { color: var(--red); }
+.wline.t-k .wl-state { color: var(--ok-ink); }
+.wline .wl-act { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.wline .wl-act .cta { height: 36px; padding: 0 14px; font-size: 13.5px; white-space: nowrap; }
+/* The "It has already gone" form lays its lines on four columns: no glyph, no state. */
+.worksheet .wline:not(:has(.wl-dot)) { grid-template-columns: 128px minmax(0, 1fr) 170px; }
+.ws-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--card-soft); font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
+.ws-foot .r { color: var(--red); font-weight: 600; }
+.ws-stops { padding: 8px 20px 16px; border-top: 1px solid var(--line-soft); }
+.gone-flag { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 20px; padding: 14px 20px; border-radius: 12px; background: var(--fill-yellow); color: var(--yellow); font-size: 13px; flex-wrap: wrap; }
+@media (max-width: 899px) {
+  .wline, .worksheet .wline:not(:has(.wl-dot)) { grid-template-columns: 24px minmax(0, 1fr); }
+  .wline > .wl-facts, .wline > .wl-state, .wline > .wl-act { grid-column: 2; }
+  .worksheet .wline:not(:has(.wl-dot)) > * { grid-column: 1 / -1; }
+  .wline .wl-act { align-items: flex-start; flex-direction: row; flex-wrap: wrap; }
+}
+.aside-card { display: flex; flex-direction: column; gap: 10px; }
+.aside-card p { margin: 0; }
+.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; color: var(--ink); text-align: right; overflow-wrap: anywhere; }
+.activity { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: var(--ink-2); }
+.activity li { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; }
+.activity .a-when { color: var(--muted); white-space: nowrap; }
+.casegoto { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; color: var(--ink); font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.casegoto:hover { background: var(--row-hover); text-decoration: none; color: var(--ink); }
+
+/* ---- a requester's home: order-like cards under six tiles (28-Sep) ------------------------- */
+.homecount { display: flex; align-items: center; gap: 10px; margin: 14px 0 12px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.homecount .spacer { flex: 1; }
+.orders { display: flex; flex-direction: column; gap: 12px; max-width: 1060px; }
+.orders > .card + .card { margin-top: 0; }
+.order { overflow: hidden; }
+.order.urgent { box-shadow: inset 0 0 0 1px var(--edge-yellow); border-color: var(--edge-yellow); }
+.order .or-strip { display: flex; align-items: flex-start; gap: 24px; padding: 9px 20px; background: var(--card-soft); border-bottom: 1px solid var(--line-soft); font-size: 11.5px; color: var(--muted); flex-wrap: wrap; }
+.order .or-strip > span { display: flex; flex-direction: column; min-width: 0; }
+.order .or-strip b { font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 10.5px; }
+.order .or-strip span span { color: var(--ink-2); }
+.order .or-spacer { flex: 1; }
+.order .or-ref { text-align: right; }
+.order .or-body { display: grid; grid-template-columns: 64px minmax(0, 1fr) 250px; gap: 18px; align-items: center; padding: 16px 20px; }
+.order .or-glyph .placetile { width: 64px; height: 64px; border-radius: 12px; background: var(--neutral-soft); }
+.order .or-glyph .placetile svg { width: 30px; height: 30px; }
+.order .or-words { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.order .or-head { font-size: 16px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+.order .or-head.t-y { color: var(--yellow); }
+.order .or-head.t-r { color: var(--red); }
+.order .or-head.t-b { color: var(--blue); }
+.order .or-head.t-k { color: var(--ok-ink); }
+.order .or-what { font-size: 14px; font-weight: 600; }
+.order .or-sub { font-size: 12.5px; color: var(--ink-3); }
+.order .or-acts { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.order .or-acts .cta, .order .or-acts .pillbtn { width: 100%; }
+.order .or-view { text-align: center; font-size: 12.5px; }
+@media (max-width: 760px) {
+  .order .or-body { grid-template-columns: 48px minmax(0, 1fr); }
+  .order .or-acts { grid-column: 1 / -1; }
+  .order .or-glyph .placetile { width: 48px; height: 48px; }
+}
+.orders-empty { color: var(--muted); font-size: 13.5px; }
+.draftline { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 16px 0 0; font-size: 13px; color: var(--muted); }
+.stack-14 { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.stack-14 > .card + .card { margin-top: 0; }
+.toldlist .tl-when.ok { color: var(--ok-ink); }
+.dec-head.spread { justify-content: space-between; align-items: center; }

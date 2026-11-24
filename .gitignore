@@ -1,0 +1,41 @@
+node_modules/
+dist/
+.vite/
+coverage/
+*.local
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+
+# ADC upload artefact
+app.zip
+# Build output served by the ADC wrapper. Regenerate with `npm run build`.
+/public/assets/
+/public/index.html
+# Customer master copied into the build by Vite from src/Dims.Web/static/
+/public/data/
+# The logo files, copied the same way from src/Dims.Web/static/brand/ (scripts/brand-images.mjs)
+/public/brand/
+# Azure deployment artefact — rebuilt by scripts/package-for-azure.mjs
+/.deploy/
+dims-uat.zip
+# Playwright, which writes its own reports and traces.
+/e2e/test-results/
+/e2e/playwright-report/
+/e2e/blob-report/
+# A build of a tagged release, kept to redeploy if a release has to be undone.
+/rollback/
+.venv/
+venv/
+build/
+__pycache__/
+.pytest_cache/
+.env
+.env.*
+.storage*/
+dist-scenarios/
+test-results/
+playwright-report/
+!.env.example
+!**/.env.example
+!**/.env.*.example

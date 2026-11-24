@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./dist-scenarios",
+    "rootDir": "./",
+    "incremental": false,
+    "sourceMap": false
+  },
+  "include": ["src/**/*", "prisma/disposable.ts", "prisma/scenarios/**/*"],
+  "exclude": ["node_modules", "dist", "dist-scenarios", "src/**/*.spec.ts", "test"]
+}

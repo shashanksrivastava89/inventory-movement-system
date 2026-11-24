@@ -1,0 +1,27 @@
+{
+  "name": "dims",
+  "version": "0.3.0",
+  "private": true,
+  "description": "DIMS — Demo Inventory Movement Management System. ADC deployment wrapper.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "build": "npm --prefix src/Dims.Web run build",
+    "dev": "npm --prefix src/Dims.Web run dev",
+    "test": "npm run test:web && npm run test:api",
+    "test:web": "npm --prefix src/Dims.Web run test",
+    "test:api": "npm --prefix src/Dims.Api run test",
+    "typecheck": "npm --prefix src/Dims.Web run typecheck",
+    "lint": "npm --prefix src/Dims.Web run lint",
+    "db:test:reset": "npm --prefix src/Dims.Api run db:test:reset",
+    "e2e": "npm --prefix e2e run test",
+    "e2e:install": "npm --prefix e2e install && npm --prefix e2e run install:browsers",
+    "simulate": "npm --prefix src/Dims.Api exec -- tsx src/Dims.Api/scripts/simulate.ts"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

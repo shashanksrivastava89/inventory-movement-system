@@ -1,0 +1,17 @@
+{
+  /*
+   * What goes in the artefact.
+   *
+   * `nest build` uses this file when it is here and `tsconfig.json` when it is
+   * not, and without it fifteen `.spec.ts` files were compiled into `dist/`
+   * and uploaded to App Service. They were never executed — nothing requires
+   * them — but they import `vitest`, which is a devDependency and therefore
+   * not in the artefact, so the deployment shipped code that could not run.
+   *
+   * The packager's dependency check found it: it resolves every bare import in
+   * `dist/` against the artefact's own `node_modules`, and `vitest` was the
+   * one that would not resolve.
+   */
+  "extends": "./tsconfig.json",
+  "exclude": ["node_modules", "dist", "dist-scenarios", "test", "scripts", "**/*.spec.ts", "**/*.test.ts"]
+}
